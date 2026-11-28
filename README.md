@@ -1,10 +1,171 @@
-# @repo/electron-cookies
+# @electron-webhost/cookies
 
-For one custom-scheme origin, server Set-Cookie and script cookie APIs share an Electron session's store. Windows use `document.cookie` and `cookieStore`. Service workers use `cookieStore`. The host owns scheme registration, protocol handling, URL mapping, header shaping and window creation. This private workspace package has Electron as a peer dependency. Its source, unit tests and Electron fixture are self-contained for extraction.
+Chromium does not process `Set-Cookie` on custom protocol responses. For one custom-scheme origin, this package connects server cookies, `document.cookie` and the Cookie Store API to the same Electron session store. Windows use both script APIs. Service workers use `cookieStore`. The host owns scheme registration, protocol handling, URL mapping, header shaping and window creation.
+
+## Install
+
+Use Electron 45 and an ESM main process. The package publishes ESM JavaScript and TypeScript declarations. Bundle the preload entry into a single CommonJS file for Electron's sandbox, with `electron` external.
+
+```sh
+npm install @electron-webhost/cookies
+npm install --save-dev electron@45
+```
+
+## Wiring one origin
+
+This example uses `desk://local` for the public site and `https://desk.invalid` for storage. The host module supplies its logger, session permission policy, persistent wake storage and application request handler. The handler accepts a Fetch `Request` at the fixed internal origin and returns a `Response`, including any redirect, with relative or public `Location` headers.
+
+**Main process.** Register the scheme before Electron is ready. Install both IPC handlers on the dedicated session before loading the window.
+
+```ts
+import { join } from "node:path";
+
+import {
+  CookieStoreLookupError,
+  createCookieJar,
+  flushForQuit,
+  installCookieIpc,
+  installCookieWorkerIpc,
+  stripCookieMarkers,
+} from "@electron-webhost/cookies/main";
+import { app, BrowserWindow, ipcMain, protocol, session, type WebContents } from "electron";
+
+import { handleRequest, installPermissionPolicy, log, wakeStorage } from "./host.js";
+
+const scheme = "desk";
+const host = "local";
+const origin = `${scheme}://${host}`;
+const internalOrigin = "https://server.internal";
+const preload = join(import.meta.dirname, "preload.cjs");
+const owned = new Set<WebContents>();
+function isAppUrl(value: string) {
+  const url = URL.parse(value);
+  return url?.protocol === scheme + ":" && url.host === host;
+}
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme,
+    privileges: {
+      standard: true,
+      secure: true,
+      allowServiceWorkers: true,
+      supportFetchAPI: true,
+      stream: true,
+      corsEnabled: true,
+      codeCache: true,
+    },
+  },
+]);
+await app.whenReady();
+const site = session.fromPartition("persist:desk");
+installPermissionPolicy(site);
+const jar = createCookieJar({
+  host,
+  origin,
+  secureScheme: true,
+  storageOrigin: "https://desk.invalid",
+  upstreamHost: new URL(internalOrigin).hostname,
+  store: site.cookies,
+  fromPartition: (partition) => session.fromPartition(partition),
+  installPermissionPolicy,
+  log,
+});
+const ipc = {
+  jar,
+  prefix: "desk",
+  ipcMain,
+  changes: site.cookies,
+  isAppUrl,
+  log,
+  ownsSender: (sender: WebContents) => owned.has(sender) && sender.session === site,
+};
+installCookieIpc(ipc);
+const workers = installCookieWorkerIpc({ ...ipc, serviceWorkers: site.serviceWorkers, storage: wakeStorage });
+site.registerPreloadScript({ type: "service-worker", filePath: preload });
+```
+
+**Protocol handler and window.** Continue in the main process. Give both jar methods the original headers and Electron's `initiatorOrigin`. Only the outgoing copy receives the jar's Cookie header. Apply any additional host-specific request and response header policy at this boundary.
+
+```ts
+site.protocol.handle(scheme, async (request: Request & { initiatorOrigin?: string }) => {
+  if (!isAppUrl(request.url)) return Response.error();
+  const { pathname, search } = new URL(request.url);
+  const lookup = { path: pathname, initiatorOrigin: request.initiatorOrigin, headers: request.headers };
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  headers.delete("host");
+  stripCookieMarkers(headers);
+
+  const { signal, method } = request;
+  try {
+    const cookie = await jar.cookieHeader(lookup, signal);
+    signal.throwIfAborted();
+    if (cookie !== undefined) headers.set("cookie", cookie);
+  } catch (error) {
+    if (error instanceof CookieStoreLookupError) {
+      return new Response(null, { status: 503, headers: { "retry-after": "1" } });
+    }
+    throw error;
+  }
+
+  const target = new URL(internalOrigin);
+  target.pathname = pathname;
+  target.search = search;
+  const hasBody = method !== "GET" && method !== "HEAD" && request.body !== null;
+  const response = await handleRequest(
+    new Request(target, {
+      method,
+      signal,
+      headers,
+      redirect: "manual",
+      ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+    }),
+  );
+  await jar.storeResponseCookies(response.headers, lookup);
+  const outgoing = new Headers(response.headers);
+  outgoing.delete("set-cookie");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outgoing });
+});
+
+const win = new BrowserWindow({
+  webPreferences: {
+    session: site,
+    preload,
+    sandbox: true,
+    contextIsolation: true,
+    nodeIntegration: false,
+    nodeIntegrationInSubFrames: true,
+  },
+});
+const contents = win.webContents;
+owned.add(contents);
+win.once("closed", () => owned.delete(contents));
+await win.loadURL(origin + "/");
+
+// Await this in the host's shutdown path after all windows accept quit.
+async function finishCookies() {
+  await Promise.all([workers.quitAll(), flushForQuit(site.cookies, log)]);
+}
+```
+
+**Preload.** Use the same bundled preload for the window, its subframes and service workers. Install the applicable APIs at preload entry, before application scripts run.
+
+```ts
+import { installServiceWorkerCookiePreload, installWindowCookiePreload } from "@electron-webhost/cookies/preload";
+import { contextBridge, ipcRenderer } from "electron";
+
+const options = { appOrigin: "desk://local", appHost: "local", prefix: "desk", ipcRenderer, contextBridge };
+if (process.type === "service-worker") {
+  installServiceWorkerCookiePreload(options);
+} else {
+  installWindowCookiePreload({ ...options, frame: window, isMainFrame: process.isMainFrame });
+}
+```
+
+For example, a handler response with `Set-Cookie: theme=dark; Path=/; Secure` makes `theme=dark` visible through `document.cookie` on the next page. Adding `HttpOnly` limits access to eligible upstream requests.
 
 ## Public interface
-
-The three subpath exports provide built JavaScript and declarations, with `@repo/source` selecting TypeScript source in the workspace.
 
 | Export      | Interface                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,93 +173,15 @@ The three subpath exports provide built JavaScript and declarations, with `@repo
 | `./preload` | `installWindowCookiePreload(options)` and `installServiceWorkerCookiePreload(options)` install the applicable APIs through the sandboxed preload. Lower-level exports include `prepareCookieFrame`, `selectCookieInstallation` and the serializable `installCookieShims`.                                                                                                                                                                                       |
 | `./shared`  | `cookieIpcChannels(prefix)`, `OMIT_COOKIES_HEADER` and the IPC contracts, including `CookieReply`, `CookieIpcError`, `WindowCookie`, `CookiePush` and `WorkerCookieEvent`. Use the same prefix in main and preload.                                                                                                                                                                                                                                             |
 
-Configure the jar with the public host and either its origin or its registered scheme (the origin is then `scheme://host`; an explicit origin wins), a private HTTPS storage origin such as `https://app.invalid` for the `app` scheme, the upstream hostname and the application session's cookies. Set `secureScheme` to the registered scheme’s `secure` privilege so trustworthy responses can clear jar cookies (defaults to false). Keep the storage origin fixed across environments and never request it in this session. Supply a session factory and permission-policy callback for the lazy in-memory HttpOnly replacement probe. The logger implements `debug(fields, message)` and `warn(fields, message)`. Optional `timeoutMs` bounds a protocol lookup or response batch (default five seconds).
+## Configuration
 
-With cookie encryption enabled, the first store access can outlast `timeoutMs` while macOS prompts for keychain access after a signature change or Linux unlocks a keyring. Before loading the first window, read `session.cookies.get({ url: storageOrigin })`. Desktop retries every two seconds so a read stranded by a network-service restart cannot hold up a ready store. It opens on the first answer and allows up to three minutes for the prompt. [Desktop first-window implementation](../../apps/desktop/src/main/first-window.ts)
+Configure the jar with the public host and either its origin or its registered scheme (the origin is then `scheme://host`; an explicit origin wins), a private HTTPS storage origin such as `https://desk.invalid`, the upstream hostname and the application session's cookies. Set `secureScheme` to the registered scheme’s `secure` privilege so trustworthy responses can clear jar cookies (defaults to false). Keep the storage origin fixed across environments and never request it in this session. Supply a session factory and permission-policy callback for the lazy in-memory HttpOnly replacement probe. The logger implements `debug(fields, message)` and `warn(fields, message)`. Optional `timeoutMs` bounds a protocol lookup or response batch (default five seconds).
+
+With cookie encryption enabled, the first store access can outlast `timeoutMs` while macOS prompts for keychain access after a signature change or Linux unlocks a keyring. Before loading the first window, read `session.cookies.get({ url: storageOrigin })`. The host controls startup retries and how long to wait for an interactive unlock.
 
 IPC takes the application URL predicate, a webContents ownership check and the session's cookie change source. Worker IPC additionally needs that session's serviceWorkers and a `WakeStorage` adapter. Its synchronous `read()` returns wake records at startup. Its asynchronous `write(records)` atomically replaces the complete index. Optional `quitTimeoutMs` bounds how long `quitAll()` waits for wake-index finalization (default 2,000 ms); at the deadline main warns and quit proceeds, an in-flight atomic write may still finish and queued writes are discarded. Optional `wakeTimeoutMs` bounds each `startWorkerForScope()` call (default 60,000 ms, Chromium's startup limit for an installed Service Worker); a timeout uses the scope's retry schedule and a worker returned after the deadline gets nothing from that attempt. Optional `taskTimeoutMs` bounds each event's keepalive from send until acknowledgement, including pending `waitUntil` promises (default five minutes, matching Chromium's request timeout). Chromium keeps the actual subscriptions in `registration.cookies`.
 
 A subscription waits up to five seconds for its wake-index write, including time in the write queue. A timeout rejects the subscribe before it reaches Chromium. Further subscribes can retry after the outstanding writes settle. A successful native unsubscribe or unregister immediately updates in-memory delivery eligibility and keeps its native result if cleanup fails. Main retries cleanup with the latest index and flushes outstanding changes on clean quit. A forced exit during a storage failure can leave old wake hints on disk.
-
-## Desktop wiring
-
-Register the scheme before ready with standard, secure, allowServiceWorkers, supportFetchAPI, stream, corsEnabled and codeCache privileges. After ready, install the application session's permission policy and wire IPC before loading windows. The desktop host supplies the origin constants, registry, logger and storage callbacks used below.
-
-```ts
-import {
-  createCookieJar,
-  installCookieIpc,
-  installCookieWorkerIpc,
-  stripCookieMarkers,
-  type CookieIpcOptions,
-} from "@repo/electron-cookies/main";
-
-const appSession = session.fromPartition("persist:app");
-installPermissionPolicy(appSession, log);
-const cookies = createCookieJar({
-  host: APP_HOST,
-  secureScheme: true,
-  origin: APP_ORIGIN,
-  storageOrigin: COOKIE_JAR_ORIGIN,
-  upstreamHost: new URL(internalOrigin).hostname,
-  store: appSession.cookies,
-  fromPartition: (partition) => session.fromPartition(partition),
-  installPermissionPolicy: (probe) => installPermissionPolicy(probe, log),
-  log,
-});
-const cookieIpc: CookieIpcOptions = {
-  jar: cookies,
-  prefix: "desktop",
-  ipcMain,
-  changes: appSession.cookies,
-  ownsSender: (sender) => registry.byContentsId(sender.id)?.webContents === sender && sender.session === appSession,
-  isAppUrl,
-  log,
-};
-installCookieIpc(cookieIpc);
-const workers = installCookieWorkerIpc({
-  ...cookieIpc,
-  serviceWorkers: appSession.serviceWorkers,
-  storage: cookieWakeStorage(app.getPath("userData"), log),
-});
-appSession.registerPreloadScript({ type: "service-worker", filePath: preloadPath });
-```
-
-Use the same bundled preload.cjs for windows, with sandbox, contextIsolation and nodeIntegrationInSubFrames enabled and nodeIntegration disabled. Dispatch at preload entry before application scripts run.
-
-```ts
-import { installServiceWorkerCookiePreload, installWindowCookiePreload } from "@repo/electron-cookies/preload";
-
-const options = { appOrigin: APP_ORIGIN, appHost: APP_HOST, prefix: "desktop", ipcRenderer, contextBridge };
-if (process.type === "service-worker") {
-  installServiceWorkerCookiePreload(options);
-} else {
-  if (process.isMainFrame) installDesktopBridge();
-  installWindowCookiePreload({ ...options, frame: window, isMainFrame: process.isMainFrame });
-}
-```
-
-In the application protocol handler, pass the pathname, Electron's initiatorOrigin and the original request headers to both jar methods. Call `stripCookieMarkers(headers)` on the mutable upstream headers so the omit marker never reaches the upstream; the desktop host also strips incoming Cookie and untrusted x-desktop-* headers before adding trusted host fields.
-
-```ts
-const cookieRequest = { path: pathname, initiatorOrigin: request.initiatorOrigin, headers: request.headers };
-stripCookieMarkers(headers);
-const cookie = await cookies.cookieHeader(cookieRequest, signal);
-signal.throwIfAborted();
-if (cookie !== undefined) headers.set("cookie", cookie);
-const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== null;
-const forwarded = new Request(internalUrl, {
-  method: request.method,
-  signal,
-  headers,
-  body: hasBody ? request.body : null,
-  ...(hasBody ? { duplex: "half" } : {}),
-});
-const response = await upstream(forwarded);
-await cookies.storeResponseCookies(response.headers, cookieRequest);
-```
-
-A rejected or timed-out `cookieHeader` lookup fails the request before it reaches the upstream. Desktop returns 503 with Retry-After for subresources and a transport error for main-document recovery. Strip Set-Cookie before delivering the response. After windows accept quit, await `workers.quitAll()` and `flushForQuit(appSession.cookies, log)` alongside host shutdown. The desktop wake index lives in userData/cookie-wake-index.json.
 
 ## Behavior and compatibility
 
@@ -110,13 +193,22 @@ A rejected or timed-out `cookieHeader` lookup fails the request before it reache
 - Visible changes reach matching window documents as change events. Main uses the persisted wake index to find service workers by cookie name and path. The active worker checks native subscriptions before dispatching cookiechange. Each event has an independent waitUntil lifetime bounded at five minutes. Events are synthetic (isTrusted=false). Changes during subscribe can be delivered. Removal outside wrapped unregister can leave stale eligibility at a reused scope. Electron 45 gives the same error for missing registrations and transient wake failures. Each scope queues at most 128 waiting changes (oldest dropped first) and shares one wake schedule: an immediate attempt and retries after 100, 400 and 1,600 ms. A change whose worker dies or whose send fails before `started` is retried as the oldest waiting change. After the last failure main warns, drops the queue and retains the index; the next matching change tries again. Three exhausted schedules in a row make a scope's hints dormant until it subscribes again. Each subscribe accepts up to 128 entries and names up to 4,096 bytes; the index holds up to 256 subscriptions per scope and 128 scopes. Successful wrapped unregister clears it. Closing a window releases its change registrations.
 - Other custom schemes do not participate. Multiple cookie-bearing custom-scheme sites and using protocol.handle to intercept HTTP(S) are unsupported. Direct HTTP(S) requests use Chromium's native cookies.
 
-The native comparison baseline is Electron 45.0.0 / Chromium 156.0.8078.48. Rerun the differential suite and review the compatibility boundaries on upgrade. The desktop contract includes the complete request-source policy and known differences. [HOST-09](../../docs/specs/electron-shell.spec.md#server-cookies-host-09)
+The native comparison baseline is Electron 45.0.0 / Chromium 156.0.8078.48. Rerun the differential suite and review the compatibility boundaries on upgrade. See the full request-source policy, outage semantics and native differences in the [cookie contract](docs/spec.md).
 
-## Tests
+## Testing and contributing
 
-Run from the workspace root. The E2E command builds its own Electron fixture and requires a graphical host, the installed Electron binary and openssl on PATH. The fixture records process.versions and compares the custom scheme with native HTTP(S). [E2E fixture and coverage](e2e/README.md)
+Use Node.js `^24.15.0 || >=26.0.0` and pnpm 12.14.0. From the repository root run:
 
 ```sh
-pnpm exec vitest run --project electron-cookies
-pnpm --dir packages/electron-cookies test:e2e
+pnpm install --frozen-lockfile
+pnpm check
+pnpm test:e2e
 ```
+
+`pnpm check` runs lint, formatting checks, type checking, unit tests and the tarball consumer smoke test. Run the smoke test separately with `pnpm test:pack`. It builds and packs the package, installs it in a temporary ESM project, imports the shared entry in Node and type-checks all three entry points.
+
+The Playwright suite needs the Electron 45 binary, `openssl` on PATH, a display and loopback ports. Use `pnpm exec install-electron` to fetch the binary explicitly and `xvfb-run -a pnpm test:e2e` on headless Linux. The fixture records Electron and Chromium versions and compares the custom scheme with native HTTP(S). [E2E fixture and coverage](https://github.com/electron-webhost/cookies/blob/main/e2e/README.md)
+
+### Publishing
+
+Publish the first version manually from a clean checkout with `pnpm publish --access public` using an npm account with publish access to the `@electron-webhost` scope. Then configure a GitHub Actions trusted publisher in the package settings on npmjs.com. Use owner `electron-webhost`, repository `cookies` and workflow filename `release.yml`, leaving the environment blank. For subsequent releases, update the version and changelog, then push a matching `v<version>` tag. The release workflow checks the version, runs the package checks and publishes the tarball to npm with OIDC and provenance. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)

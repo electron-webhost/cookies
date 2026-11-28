@@ -1,9 +1,9 @@
 # Electron cookie E2E
 
-From the workspace root, on a graphical host with Electron 45 and `openssl` on PATH:
+From the repository root, on a graphical host with Electron 45 and `openssl` on PATH:
 
 ```sh
-pnpm --dir packages/electron-cookies test:e2e
+pnpm test:e2e
 ```
 
 The command compiles the fixture main and worker with TypeScript and bundles the sandbox preload with Rolldown into
@@ -39,7 +39,7 @@ The HTTPS ordinary domain supplies the reference for domain cookies, since local
 | `initiator.spec.ts`                | SRV-07/09. Main-process loads, dedicated and shared worker credentials, opaque sandbox frames and foreign initiators.                                                                                                                               |
 | `document-cookie.spec.ts`          | DC-01–12, 14–15, 17/17a, 24 and CS-15. Script writes, attributes and paths, restart, partition and domain identity, UTF-8.                                                                                                                          |
 | `cookie-store.spec.ts`             | CS-01–13 and DC-13. Structured queries, error details, store synchronization, event contents and listener delivery.                                                                                                                                 |
-| `frames.spec.ts`                   | DC-18, 20–23, 25. Inherited cookie URLs, opaque and foreign frames, blob and about:blank. DC-23 also uses the desktop source guard.                                                                                                                 |
+| `frames.spec.ts`                   | DC-18, 20–23, 25. Inherited cookie URLs, opaque and foreign frames, blob and about:blank.                                                                                                                                                           |
 | `credentials.spec.ts`              | SRV-07 (window) and DC-25. Pins the known differences for manifest links, credentials-omit module workers and Cache.add/put on app://. Marker at protocol entry, headers and methods at the HTTP(S) server, argument conversion and fetch failures. |
 | `store-outage.spec.ts`             | DC-16/16a/16b and CS-14. A store gate checks synchronous/async deadlines, cooldown and snapshot refresh. The network service crash test uses POSIX signals.                                                                                         |
 | `redirects.spec.ts`                | SRV-07. Set-Cookie on 302/303/307 for fetch and navigation, manual redirects, the omit marker across same-origin and cross-origin redirects.                                                                                                        |
@@ -47,5 +47,3 @@ The HTTPS ordinary domain supplies the reference for domain cookies, since local
 | `cookie-store-identity.spec.ts`    | CS-11/13, SW-12c. Native CookieStore identity in windows and workers, event trust, listeners borrowed from other realms.                                                                                                                            |
 | `service-worker.spec.ts`           | SW-01–07, SW-14, SRV-07/09 (worker). Script-URL reads, URL resolution, subscriptions and cookiechange contents against a native worker.                                                                                                             |
 | `service-worker-lifecycle.spec.ts` | SW-08–13. Wake after stop and restart, hard kills, re-registration, updates, waitUntil keepalive across a real idle-termination window (slow, about 90 s) and timeouts, notification ordering, lost unregister holders.                             |
-
-DC-19 exercises the real desktop capability bridge and first-paint IPC in `apps/desktop/e2e/storage.spec.ts`.

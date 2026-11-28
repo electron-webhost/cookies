@@ -1,9 +1,12 @@
 import { globSync, readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { dirname, relative, resolve, sep, win32 } from "node:path";
 
 import { parse, parseExpression } from "@babel/parser";
 import { type Node, traverseFast } from "@babel/types";
 import { expect, it } from "vitest";
+
+import manifest from "../package.json";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -20,6 +23,13 @@ it("keeps paths in package TypeScript configs inside the package", () => {
     });
   }
   expect(violations).toEqual([]);
+});
+
+it("ships without runtime dependencies beyond its Electron peer", () => {
+  const { dependencies, optionalDependencies } = { dependencies: {}, optionalDependencies: {}, ...manifest };
+  expect(dependencies).toEqual({});
+  expect(optionalDependencies).toEqual({});
+  expect(Object.keys(manifest.peerDependencies)).toEqual(["electron"]);
 });
 
 function moduleReference(node: Node): Node | undefined | null {
@@ -39,12 +49,16 @@ function moduleReference(node: Node): Node | undefined | null {
   return undefined;
 }
 
-it("keeps literal imports, re-exports and requires inside the standalone package", () => {
+it("resolves literal module references within the package or its declared dependencies", () => {
+  const developmentPackages = new Set(Object.keys(manifest.devDependencies));
   const violations: string[] = [];
   for (const file of globSync("**/*.{ts,tsx,js,mts,cts,mjs,cjs}", {
     cwd: root,
     exclude: ["node_modules/**", "dist/**"],
   })) {
+    const sourcePath = file.split(sep).join("/");
+    const production =
+      sourcePath.startsWith("src/") && !sourcePath.endsWith(".test.ts") && !sourcePath.startsWith("src/testing/");
     const source = readFileSync(resolve(root, file), "utf8");
     const tree = parse(source, {
       sourceType: "unambiguous",
@@ -60,13 +74,17 @@ it("keeps literal imports, re-exports and requires inside the standalone package
             ? ref.quasis[0].value.cooked
             : undefined;
       if (!specifier) return;
-      const target = relative(root, resolve(root, dirname(file), specifier));
-      if (
-        specifier.startsWith("@repo/") ||
-        (specifier.startsWith(".") && (target === ".." || target.startsWith(".." + sep)))
-      ) {
-        violations.push(file + " imports " + specifier);
+      if (specifier.startsWith(".")) {
+        const target = relative(root, resolve(root, dirname(file), specifier));
+        if (target !== ".." && !target.startsWith(".." + sep)) return;
+      } else {
+        const name = specifier
+          .split("/")
+          .slice(0, specifier.startsWith("@") ? 2 : 1)
+          .join("/");
+        if (isBuiltin(specifier) || name === "electron" || (!production && developmentPackages.has(name))) return;
       }
+      violations.push(file + " imports " + specifier);
     });
   }
   expect(violations).toEqual([]);

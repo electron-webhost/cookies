@@ -54,9 +54,7 @@ async function storeGate({ app }: Fixture) {
   });
 }
 
-test("DC-16/16a, CS-14 | synchronous deadlines, cooldown and recovery while a structured read is stalled", async ({
-  fixture,
-}) => {
+test("synchronous deadlines, cooldown and recovery while a structured read is stalled", async ({ fixture }) => {
   const { page } = fixture;
   await fixture.set(["lang=zh; Path=/"]);
   expect(await page.evaluate(() => document.cookie)).toBe("lang=zh");
@@ -108,7 +106,7 @@ test("DC-16/16a, CS-14 | synchronous deadlines, cooldown and recovery while a st
 });
 
 for (const change of ["lang=en; Path=/", "lang=gone; Path=/; Max-Age=0", "lang=secret; HttpOnly; Path=/"]) {
-  test("DC-16b | snapshot follows completed server refresh: " + change, async ({ fixture }) => {
+  test("snapshot follows completed server refresh: " + change, async ({ fixture }) => {
     const { page } = fixture;
     await fixture.set(["lang=zh; Path=/"]);
     expect(await page.evaluate(() => document.cookie)).toBe("lang=zh");
@@ -136,7 +134,7 @@ for (const change of ["lang=en; Path=/", "lang=gone; Path=/; Max-Age=0", "lang=s
   });
 }
 
-test("DC-16 | a crashed network service loses unflushed and in-flight script writes", async ({ fixture }) => {
+test("a crashed network service loses unflushed and in-flight script writes", async ({ fixture }) => {
   test.skip(
     process.platform === "win32",
     "Suspending the owned network service before the in-flight write requires SIGSTOP",

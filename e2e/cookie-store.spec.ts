@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { compareNative, expect, requestCookie, test } from "./fixture.ts";
 
-test("CS-01..08, CS-10 | native cookie dictionaries, order, URL validation and mutations", async ({ fixture }) => {
+test("native cookie dictionaries, order, URL validation and mutations", async ({ fixture }) => {
   const expiresAt = new Date().setMilliseconds(375) + 3600_000;
   await compareNative(fixture, "/account/page", async () => {
     await fixture.set(["sid=root; Path=/", "sid=scoped; Path=/account", "hidden=h; HttpOnly; Path=/"]);
@@ -106,7 +106,7 @@ test("CS-01..08, CS-10 | native cookie dictionaries, order, URL validation and m
 });
 
 for (const path of ["/account/page?q=1", "/account/page?q=1#initial", "/account/page/?q=1"]) {
-  test("CS-03 | explicit URL matching on initial navigation to " + path, async ({ fixture }) => {
+  test("explicit URL matching on initial navigation to " + path, async ({ fixture }) => {
     await compareNative(fixture, path, async () =>
       fixture.page.evaluate(async () => {
         document.cookie = "probe=visible; Path=/";
@@ -139,7 +139,7 @@ for (const path of ["/account/page?q=1", "/account/page?q=1#initial", "/account/
   });
 }
 
-test("CS-07/09 | invalid inputs reject with Chromium's exact TypeError and preserve the jar", async ({ fixture }) => {
+test("invalid inputs reject with Chromium's exact TypeError and preserve the jar", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     await fixture.set(["a=untouched; Path=/", "shield=private; Secure; HttpOnly; Path=/"]);
     const results = await fixture.page.evaluate(async () => {
@@ -195,9 +195,7 @@ declare global {
   }
 }
 
-test("CS-11..13, DC-13 | events from all writers, path and HttpOnly filtering, cross-window visibility", async ({
-  fixture,
-}) => {
+test("events from all writers, path and HttpOnly filtering, cross-window visibility", async ({ fixture }) => {
   const expiry = new Date().setMilliseconds(375) + 3600_000;
   await compareNative(
     fixture,
@@ -289,7 +287,7 @@ test("CS-11..13, DC-13 | events from all writers, path and HttpOnly filtering, c
   );
 });
 
-test("CS-07 | set, delete and get report native validation errors for each overload", async ({ fixture }) => {
+test("set, delete and get report native validation errors for each overload", async ({ fixture }) => {
   await compareNative(fixture, "/account/page", async (site) => {
     const errors = await fixture.page.evaluate(async () => {
       const cases: [keyof Pick<CookieStore, "get" | "set" | "delete">, unknown[]][] = [
@@ -372,7 +370,7 @@ test("CS-07 | set, delete and get report native validation errors for each overl
   });
 });
 
-test("CS-02/06 | paths, empty names, whitespace filters, SameSite and relative lifetimes", async ({ fixture }) => {
+test("paths, empty names, whitespace filters, SameSite and relative lifetimes", async ({ fixture }) => {
   await compareNative(fixture, "/account/page", async (site) => {
     const result = await fixture.page.evaluate(async () => {
       await cookieStore.set({ name: "name", value: "v", sameSite: "none", path: "" });
@@ -436,7 +434,7 @@ test("CS-02/06 | paths, empty names, whitespace filters, SameSite and relative l
   });
 });
 
-test("CS-15 | partition collisions and unqualified delete through cookieStore", async ({ fixture }) => {
+test("partition collisions and unqualified delete through cookieStore", async ({ fixture }) => {
   for (const site of ["localhost", "https", "jar"] as const) {
     await fixture.visit(site);
     const result = await fixture.page.evaluate(async () => {
@@ -496,7 +494,7 @@ function syntheticChanges(events: Change[]) {
   return events.map((event) => ({ ...event, isTrusted: false }));
 }
 
-test("CS-11/12 | server and script deletions, path boundary and same-task event order", async ({ fixture }) => {
+test("server and script deletions, path boundary and same-task event order", async ({ fixture }) => {
   const { page } = fixture;
   await compareNative(
     fixture,
@@ -528,7 +526,7 @@ test("CS-11/12 | server and script deletions, path boundary and same-task event 
   );
 });
 
-test("CS-11/12 | domain-cookie change dictionaries preserve domain and deletion identity", async ({ fixture }) => {
+test("domain-cookie change dictionaries preserve domain and deletion identity", async ({ fixture }) => {
   const { page } = fixture;
   const native = [];
   for (const site of ["localhost", "https", "jar"] as const) {
@@ -556,7 +554,7 @@ test("CS-11/12 | domain-cookie change dictionaries preserve domain and deletion 
   }
 });
 
-test("DC-01, CS-11 | natural Max-Age expiry removes the wire cookie and reports its deletion", async ({ fixture }) => {
+test("natural Max-Age expiry removes the wire cookie and reports its deletion", async ({ fixture }) => {
   const { page } = fixture;
   await compareNative(
     fixture,
@@ -592,7 +590,7 @@ test("DC-01, CS-11 | natural Max-Age expiry removes the wire cookie and reports 
   );
 });
 
-test("CS-11 | crossing the 180-cookie domain quota evicts the native identities and emits their deletions", async ({
+test("crossing the 180-cookie domain quota evicts the native identities and emits their deletions", async ({
   fixture,
 }) => {
   const { page } = fixture;
@@ -616,7 +614,7 @@ test("CS-11 | crossing the 180-cookie domain quota evicts the native identities 
   );
 });
 
-test("CS-03 | explicit creation URL on a document loaded with a fragment", async ({ fixture }) => {
+test("explicit creation URL on a document loaded with a fragment", async ({ fixture }) => {
   await compareNative(fixture, "/page#initial", async () => {
     const result = await fixture.page.evaluate(async () => {
       const href = location.href;

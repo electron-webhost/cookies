@@ -3,7 +3,7 @@ import { compareNative, expect, requestCookie, test, type Site } from "./fixture
 const sites = ["localhost", "https", "jar"] as const;
 const bytes = (value: string) => Buffer.from(value).toString("latin1");
 
-test("SRV-01/02/03a | stored fields, defaults and pre-1601 deletion match native Chromium", async ({ fixture }) => {
+test("stored fields, defaults and pre-1601 deletion match native Chromium", async ({ fixture }) => {
   const inputs = [
     "defaults=1",
     "strict=2; HttpOnly; Secure; SameSite=Strict",
@@ -79,7 +79,7 @@ test("SRV-01/02/03a | stored fields, defaults and pre-1601 deletion match native
   expect(snapshots.get("jar")).toEqual(snapshots.get("localhost"));
 });
 
-test("SRV-01 | unreachable literal Paths, control bytes and non-UTF-8 wire values", async ({ fixture }) => {
+test("unreachable literal Paths, control bytes and non-UTF-8 wire values", async ({ fixture }) => {
   const nativeTransport = new Map<string, number | string>();
   const paths = ["/文档", "/a b", "/a/../b", "/a\\b", "/a?x=1", "/a|b"];
   for (const site of sites) {
@@ -118,7 +118,7 @@ test("SRV-01 | unreachable literal Paths, control bytes and non-UTF-8 wire value
   }
 });
 
-test("SRV-03 | nameless cookies are sent as bare values and can be removed", async ({ fixture }) => {
+test("nameless cookies are sent as bare values and can be removed", async ({ fixture }) => {
   for (const site of sites) {
     await fixture.visit(site);
     for (const line of ["bare", "=explicit"]) {
@@ -136,7 +136,7 @@ test("SRV-03 | nameless cookies are sent as bare values and can be removed", asy
   }
 });
 
-test("SRV-01/04 | an empty value deletes an HttpOnly cookie at the name-size limit", async ({ fixture }) => {
+test("an empty value deletes an HttpOnly cookie at the name-size limit", async ({ fixture }) => {
   const name = "n".repeat(4096);
   await compareNative(fixture, "/", async () => {
     await fixture.set([name + "=; Path=/; HttpOnly"]);
@@ -148,7 +148,7 @@ test("SRV-01/04 | an empty value deletes an HttpOnly cookie at the name-size lim
   });
 });
 
-test("SRV-01/03b | Partitioned identity on the wire and deletion in both directions", async ({ fixture }) => {
+test("Partitioned identity on the wire and deletion in both directions", async ({ fixture }) => {
   for (const site of sites) {
     await test.step(site, async () => {
       await fixture.visit(site);
@@ -176,7 +176,7 @@ test("SRV-01/03b | Partitioned identity on the wire and deletion in both directi
   }
 });
 
-test("SRV-06 | Expires follows server Date while Max-Age follows elapsed local time", async ({ fixture }) => {
+test("Expires follows server Date while Max-Age follows elapsed local time", async ({ fixture }) => {
   for (const offset of [-86400, 86400]) {
     const server = Date.now() + offset * 1000;
     const expires = new Date(server + 3600_000).toUTCString();
@@ -212,7 +212,7 @@ test("SRV-06 | Expires follows server Date while Max-Age follows elapsed local t
   }
 });
 
-test("SRV-01 | prefixes, SameSite and a later invalid attribute", async ({ fixture }) => {
+test("prefixes, SameSite and a later invalid attribute", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     const future = new Date(Date.now() + 3600_000).toUTCString();
     await fixture.set([
@@ -242,7 +242,7 @@ test("SRV-01 | prefixes, SameSite and a later invalid attribute", async ({ fixtu
   });
 });
 
-test("SRV-01 | Domain with empty, dotted, exact and unrelated hosts", async ({ fixture }) => {
+test("Domain with empty, dotted, exact and unrelated hosts", async ({ fixture }) => {
   const snapshots = [];
   for (const site of ["https", "jar"] as const) {
     await fixture.visit(site);
@@ -266,7 +266,7 @@ test("SRV-01 | Domain with empty, dotted, exact and unrelated hosts", async ({ f
   expect(snapshots[1]).toEqual(snapshots[0]);
 });
 
-test("SRV-01 | future Expires and Max-Age including the 400-day ceiling", async ({ fixture }) => {
+test("future Expires and Max-Age including the 400-day ceiling", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     const now = Date.now();
     const date = new Date(now).toUTCString();
@@ -292,7 +292,7 @@ test("SRV-01 | future Expires and Max-Age including the 400-day ceiling", async 
   });
 });
 
-test("SRV-01/DC-03 | signed Max-Age in Set-Cookie and document.cookie matches native expiry", async ({ fixture }) => {
+test("signed Max-Age in Set-Cookie and document.cookie matches native expiry", async ({ fixture }) => {
   const inputs = [
     ["positive", "+600", 600],
     ["zero", "+0", 0],
@@ -332,7 +332,7 @@ test("SRV-01/DC-03 | signed Max-Age in Set-Cookie and document.cookie matches na
   });
 });
 
-test("SRV-04 | equal-path order when a downgrade precedes a new sibling in the same response", async ({ fixture }) => {
+test("equal-path order when a downgrade precedes a new sibling in the same response", async ({ fixture }) => {
   await compareNative(
     fixture,
     "/",
@@ -353,7 +353,7 @@ for (const [label, directory] of [
   ["semicolon", "/group;v=1"],
   ["long directory", "/" + "a".repeat(1024)],
 ]) {
-  test("SRV-01/DC-03 | URL-derived default Path with a " + label, async ({ fixture }) => {
+  test("URL-derived default Path with a " + label, async ({ fixture }) => {
     const page = directory + "/page";
     await compareNative(fixture, page, async (site) => {
       await fixture.set(["hidden=old; HttpOnly"], page);
@@ -374,7 +374,7 @@ for (const [label, directory] of [
     });
   });
 
-  test("CS-06/08 | cookieStore uses the URL directory for empty path with a " + label, async ({ fixture }) => {
+  test("cookieStore uses the URL directory for empty path with a " + label, async ({ fixture }) => {
     await compareNative(fixture, directory + "/page", async () => {
       const outcome = await fixture.page.evaluate(async () => {
         try {
@@ -395,7 +395,7 @@ for (const [label, directory] of [
   });
 }
 
-test("SRV-01 | a leading UTF-8 BOM in Set-Cookie is part of the name", async ({ fixture }) => {
+test("a leading UTF-8 BOM in Set-Cookie is part of the name", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     const pair = bytes("\uFEFFkey=value");
     await fixture.set([pair + "; Path=/", "key=plain; Path=/"]);
@@ -405,7 +405,7 @@ test("SRV-01 | a leading UTF-8 BOM in Set-Cookie is part of the name", async ({ 
   });
 });
 
-test("SRV-06 | malformed response Date and legacy Chromium date parsing", async ({ fixture }) => {
+test("malformed response Date and legacy Chromium date parsing", async ({ fixture }) => {
   await compareNative(
     fixture,
     "/",

@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe("wake index and subscription ownership", () => {
-  it("SW-07/08: loads hints synchronously, matches cookie path boundaries and filters individual items", async () => {
+  it("loads hints synchronously, matches cookie path boundaries and filters individual items", async () => {
     const h = setup([{ scope, url: scope + "deep", since: 1, eligible: true }]);
     expect(h.storage.read).toHaveBeenCalledTimes(1);
     h.manager.onChange({
@@ -117,7 +117,7 @@ describe("wake index and subscription ownership", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-07/09: omitted URL uses scope, empty name is exact, and only strictly older subscriptions qualify", async () => {
+  it("omitted URL uses scope, empty name is exact, and only strictly older subscriptions qualify", async () => {
     const h = setup([{ ...seed("any"), eligible: false }]);
     const grant = await h.manager.acquire(scope, { kind: "subscribe", subscriptions: [{ name: "" }] }, 7);
     await h.manager.complete(grant.operationId, true);
@@ -136,7 +136,7 @@ describe("wake index and subscription ownership", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-08/12d: durable subscribe precedes grant and holds the scope through the native call", async () => {
+  it("durable subscribe precedes grant and holds the scope through the native call", async () => {
     const h = setup();
     const writing = deferred<void>();
     const persist = h.storage.write.getMockImplementation()!;
@@ -180,7 +180,7 @@ describe("wake index and subscription ownership", () => {
     expect(h.disk()).toEqual([{ ...seed(), since: Date.now() }]);
   });
 
-  it("SW-08: a failed write rejects the grant, and a duplicate retries persistence before grant", async () => {
+  it("a failed write rejects the grant, and a duplicate retries persistence before grant", async () => {
     const h = setup();
     h.storage.write.mockRejectedValueOnce(new Error("disk unavailable"));
     await expect(h.manager.acquire(scope, subscribe, "frame")).rejects.toThrow("disk unavailable");
@@ -293,7 +293,7 @@ describe("wake index and subscription ownership", () => {
     await restarted.quitAll();
   });
 
-  it("SW-09: a failed wildcard wakes but cannot authorize an event older than the first successful subscribe", async () => {
+  it("a failed wildcard wakes but cannot authorize an event older than the first successful subscribe", async () => {
     const h = setup();
     const old = await h.manager.acquire(scope, { kind: "subscribe", subscriptions: [{}] }, "frame");
     await h.manager.complete(old.operationId, false);
@@ -315,7 +315,7 @@ describe("wake index and subscription ownership", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-08: losing the owner during persistence leaves its ungranted hint wake-only after restart", async () => {
+  it("losing the owner during persistence leaves its ungranted hint wake-only after restart", async () => {
     const h = setup();
     const writing = deferred<void>();
     const persist = h.storage.write.getMockImplementation()!;
@@ -339,7 +339,7 @@ describe("wake index and subscription ownership", () => {
     await restarted.quitAll();
   });
 
-  it("SW-09: a failed subscribe preserves existing eligibility and withholds new hints until completion", async () => {
+  it("a failed subscribe preserves existing eligibility and withholds new hints until completion", async () => {
     const h = setup([seed()]);
     const grant = await h.manager.acquire(scope, { kind: "subscribe", subscriptions: [{ name: "x" }, {}] }, 7);
     await tick(1);
@@ -354,7 +354,7 @@ describe("wake index and subscription ownership", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-08: the first change after a backward clock jump on restart reaches the old subscription", async () => {
+  it("the first change after a backward clock jump on restart reaches the old subscription", async () => {
     const h = setup();
     const grant = await h.manager.acquire(scope, subscribe, "frame");
     await h.manager.complete(grant.operationId, true);
@@ -367,7 +367,7 @@ describe("wake index and subscription ownership", () => {
     await restarted.quitAll();
   });
 
-  it("SW-08: different scope owners can run concurrently and their disk snapshots land in order", async () => {
+  it("different scope owners can run concurrently and their disk snapshots land in order", async () => {
     const h = setup();
     const write = deferred<void>();
     const persist = h.storage.write.getMockImplementation()!;
@@ -385,7 +385,7 @@ describe("wake index and subscription ownership", () => {
     await Promise.all([h.manager.complete(first.operationId, true), h.manager.complete(second.operationId, true)]);
   });
 
-  it("SW-09: duplicate subscribe with explicit default URL keeps since across an in-flight wake", async () => {
+  it("duplicate subscribe with explicit default URL keeps since across an in-flight wake", async () => {
     const h = setup([seed()]);
     const wake = deferred<WorkerPort<Item>>();
     h.startWorkerForScope.mockReturnValueOnce(wake.promise);
@@ -404,7 +404,7 @@ describe("wake index and subscription ownership", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-12e: expired subscribe can resume after unsubscribe; restart retains the record and unpins it", async () => {
+  it("expired subscribe can resume after unsubscribe; restart retains the record and unpins it", async () => {
     const h = setup();
     const first = await h.manager.acquire(scope, subscribe, "slow frame");
     const native = new Set<string>();
@@ -444,7 +444,7 @@ describe("wake index and subscription ownership", () => {
     await restarted.quitAll();
   });
 
-  it("SW-12e: expired unsubscribe and its late completion cannot delete or release a new owner's records", async () => {
+  it("expired unsubscribe and its late completion cannot delete or release a new owner's records", async () => {
     const h = setup([seed()]);
     const first = await h.manager.acquire(scope, unsubscribe, "frame");
     await tick(10_000);
@@ -463,7 +463,7 @@ describe("wake index and subscription ownership", () => {
     expect(h.disk()).toEqual([seed()]);
   });
 
-  it("SW-12e: destroying a frame or worker releases its grants and rejects its queued requests", async () => {
+  it("destroying a frame or worker releases its grants and rejects its queued requests", async () => {
     const h = setup([seed()]);
     const held = await h.manager.acquire(scope, unsubscribe, 7);
     const dead = h.manager.acquire(scope, unsubscribe, 7);
@@ -482,7 +482,7 @@ describe("wake index and subscription ownership", () => {
 });
 
 describe("registration changes during delivery", () => {
-  it("SW-09/12e: unregister cancels queued events and retries before granting the replacement subscribe", async () => {
+  it("unregister cancels queued events and retries before granting the replacement subscribe", async () => {
     const h = setup([seed()]);
     h.startWorkerForScope.mockRejectedValueOnce(new Error("busy"));
     h.change("retry");
@@ -512,7 +512,7 @@ describe("registration changes during delivery", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-12e: expired unregister cancels A, keeps wake hints, and rejects E even when its wake returns after B subscribes", async () => {
+  it("expired unregister cancels A, keeps wake hints, and rejects E even when its wake returns after B subscribes", async () => {
     const h = setup([seed()]);
     const oldWake = deferred<WorkerPort<Item>>();
     const wakeE = deferred<WorkerPort<Item>>();
@@ -538,7 +538,7 @@ describe("registration changes during delivery", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-12a/12e: no-registration cleanup waits for ownership, compares before its own bump and removes pinned records", async () => {
+  it("no-registration cleanup waits for ownership, compares before its own bump and removes pinned records", async () => {
     const h = setup();
     await h.manager.acquire(scope, subscribe, "frame");
     await tick(10_000);
@@ -553,7 +553,7 @@ describe("registration changes during delivery", () => {
     expect(h.startWorkerForScope).toHaveBeenCalledTimes(1);
   });
 
-  it("SW-12a/12e: no-registration cleanup compares at queue head, after an intervening grant with no index write", async () => {
+  it("no-registration cleanup compares at queue head, after an intervening grant with no index write", async () => {
     const h = setup([seed()]);
     const first = await h.manager.acquire(scope, unsubscribe, "holder");
     const wake = deferred<null>();
@@ -571,7 +571,7 @@ describe("registration changes during delivery", () => {
     expect(h.storage.write).not.toHaveBeenCalled();
   });
 
-  it("SW-12a: definitive absence on retry uses the revision after an operation during backoff", async () => {
+  it("definitive absence on retry uses the revision after an operation during backoff", async () => {
     const h = setup([seed()]);
     h.startWorkerForScope.mockRejectedValueOnce(new Error("busy")).mockResolvedValueOnce(null);
     h.change();
@@ -586,7 +586,7 @@ describe("registration changes during delivery", () => {
     expect(h.startWorkerForScope).toHaveBeenCalledTimes(2);
   });
 
-  it("SW-12a: deletion after wake starts advances the revision independently of its earlier grant", async () => {
+  it("deletion after wake starts advances the revision independently of its earlier grant", async () => {
     const h = setup([seed(), seed("y")]);
     const remove = await h.manager.acquire(scope, unsubscribe, "frame");
     const wake = deferred<null>();
@@ -598,7 +598,7 @@ describe("registration changes during delivery", () => {
     expect(h.disk()).toEqual([seed("y")]);
   });
 
-  it("SW-12e: a destroyed unregister holder leaves durable wake-only hints and drops its in-flight wake", async () => {
+  it("a destroyed unregister holder leaves durable wake-only hints and drops its in-flight wake", async () => {
     const h = setup([seed()]);
     const wake = deferred<WorkerPort<Item>>();
     h.startWorkerForScope.mockReturnValueOnce(wake.promise);
@@ -618,7 +618,7 @@ describe("registration changes during delivery", () => {
     await restarted.quitAll();
   });
 
-  it("SW-12a: missing-registration result from an older wake preserves a new subscription", async () => {
+  it("missing-registration result from an older wake preserves a new subscription", async () => {
     const h = setup([seed()]);
     const wake = deferred<null>();
     h.startWorkerForScope.mockReturnValueOnce(wake.promise);
@@ -637,43 +637,40 @@ describe("registration changes during delivery", () => {
 });
 
 describe("active worker delivery and event lifetime", () => {
-  it.each(["resolution", "rejection"] as const)(
-    "SW-12a: ignores late %s while the next wake is pending",
-    async (outcome) => {
-      const h = setup([seed()]);
-      const first = deferred<WorkerPort<Item>>();
-      const retry = deferred<WorkerPort<Item>>();
-      const stale = workerPort(6);
-      h.startWorkerForScope.mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise);
-      h.change("first");
-      h.change("second");
-      await tick(60_000 + 99);
-      expect(h.startWorkerForScope).toHaveBeenCalledOnce();
-      await tick(1);
-      expect(h.startWorkerForScope).toHaveBeenCalledTimes(2);
+  it.each(["resolution", "rejection"] as const)("ignores late %s while the next wake is pending", async (outcome) => {
+    const h = setup([seed()]);
+    const first = deferred<WorkerPort<Item>>();
+    const retry = deferred<WorkerPort<Item>>();
+    const stale = workerPort(6);
+    h.startWorkerForScope.mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise);
+    h.change("first");
+    h.change("second");
+    await tick(60_000 + 99);
+    expect(h.startWorkerForScope).toHaveBeenCalledOnce();
+    await tick(1);
+    expect(h.startWorkerForScope).toHaveBeenCalledTimes(2);
 
-      if (outcome === "resolution") first.resolve(stale);
-      else first.reject(new Error("late start failure"));
-      await tick(2_100);
-      expect(stale.startTask).not.toHaveBeenCalled();
-      expect(stale.send).not.toHaveBeenCalled();
-      expect(h.worker.send).not.toHaveBeenCalled();
-      expect(h.startWorkerForScope).toHaveBeenCalledTimes(2);
-      expect(vi.getTimerCount()).toBe(1);
+    if (outcome === "resolution") first.resolve(stale);
+    else first.reject(new Error("late start failure"));
+    await tick(2_100);
+    expect(stale.startTask).not.toHaveBeenCalled();
+    expect(stale.send).not.toHaveBeenCalled();
+    expect(h.worker.send).not.toHaveBeenCalled();
+    expect(h.startWorkerForScope).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(1);
 
-      retry.resolve(h.worker);
-      await tick();
-      h.manager.ack(h.ref());
-      await tick();
-      h.manager.ack(h.ref(1));
-      expect(h.worker.send.mock.calls.map(([event]) => event.changed[0].value)).toEqual(["first", "second"]);
-      expect(h.logger.warn).not.toHaveBeenCalled();
-      expect(vi.getTimerCount()).toBe(0);
-      await h.manager.quitAll();
-    },
-  );
+    retry.resolve(h.worker);
+    await tick();
+    h.manager.ack(h.ref());
+    await tick();
+    h.manager.ack(h.ref(1));
+    expect(h.worker.send.mock.calls.map(([event]) => event.changed[0].value)).toEqual(["first", "second"]);
+    expect(h.logger.warn).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    await h.manager.quitAll();
+  });
 
-  it("SW-12a: quitAll clears the pending wake timer and ignores its worker", async () => {
+  it("quitAll clears the pending wake timer and ignores its worker", async () => {
     const h = setup([seed()]);
     const wake = deferred<WorkerPort<Item>>();
     h.startWorkerForScope.mockReturnValueOnce(wake.promise);
@@ -688,7 +685,7 @@ describe("active worker delivery and event lifetime", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("SW-12a: queued changes share one retry schedule and only the next change wakes the recovered scope", async () => {
+  it("queued changes share one retry schedule and only the next change wakes the recovered scope", async () => {
     const h = setup([seed()]);
     for (let i = 0; i < 4; i++) h.startWorkerForScope.mockRejectedValueOnce(new Error("busy"));
     h.change("initial");
@@ -709,7 +706,7 @@ describe("active worker delivery and event lifetime", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-12a: a recovering scope delivers only its newest 128 queued changes in order and warns once on overflow", async () => {
+  it("a recovering scope delivers only its newest 128 queued changes in order and warns once on overflow", async () => {
     const h = setup([seed()]);
     const retry = deferred<WorkerPort<Item>>();
     h.startWorkerForScope.mockRejectedValueOnce(new Error("busy")).mockReturnValueOnce(retry.promise);
@@ -726,7 +723,7 @@ describe("active worker delivery and event lifetime", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-10/12a/13: inactive NACK reacquires the worker before dispatching the next event", async () => {
+  it("inactive NACK reacquires the worker before dispatching the next event", async () => {
     const h = setup([seed()]);
     const active = workerPort(8);
     h.startWorkerForScope.mockResolvedValueOnce(h.worker).mockResolvedValue(active);
@@ -750,7 +747,7 @@ describe("active worker delivery and event lifetime", () => {
     await h.manager.quitAll();
   });
 
-  it("SW-12/13: ordered dispatch uses independent tasks and version-bound idempotent ACKs", async () => {
+  it("ordered dispatch uses independent tasks and version-bound idempotent ACKs", async () => {
     const h = setup([seed()]);
     h.change("A");
     h.change("B");
@@ -774,7 +771,7 @@ describe("active worker delivery and event lifetime", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("SW-13: B's cookiechange handler settles A's waitUntil and both native tasks end normally", async () => {
+  it("B's cookiechange handler settles A's waitUntil and both native tasks end normally", async () => {
     const h = setup([seed()]);
     const serviceWorker = {};
     class ChangeEvent extends Event {
@@ -848,7 +845,7 @@ describe("active worker delivery and event lifetime", () => {
     }
   });
 
-  it("SW-12/12b: at five minutes sends finish to the same version and releases only the expired task", async () => {
+  it("at five minutes sends finish to the same version and releases only the expired task", async () => {
     const h = setup([seed()]);
     h.change();
     await tick();

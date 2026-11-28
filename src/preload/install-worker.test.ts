@@ -317,7 +317,7 @@ describe("serialized service-worker preload", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
-  it("SW-10/13 rechecks active after getSubscriptions, filters by name/path, and NACKs stale versions", async () => {
+  it("rechecks active after getSubscriptions, filters by name/path, and NACKs stale versions", async () => {
     const h = setup();
     const listener = vi.fn<() => void>();
     h.self.addEventListener("cookiechange", listener);
@@ -369,7 +369,7 @@ describe("serialized service-worker preload", () => {
     expect(() => extend()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
   });
 
-  it("SW-11/12 ACKs only after the last appended promise settles, including rejection", async () => {
+  it("ACKs only after the last appended promise settles, including rejection", async () => {
     const h = setup();
     const first = deferred<void>();
     const last = deferred<void>();
@@ -395,7 +395,7 @@ describe("serialized service-worker preload", () => {
     expect(() => event.waitUntil(Promise.resolve())).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
   });
 
-  it("SW-11/12b/13 tracks independent dynamic waitUntil counts and invalidates expired events", async () => {
+  it("tracks independent dynamic waitUntil counts and invalidates expired events", async () => {
     const h = setup();
     const pending = deferred<void>();
     const appended = deferred<void>();

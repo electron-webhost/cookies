@@ -8,7 +8,7 @@ const href = appOrigin + "/nested/start";
 const main: CookieFrame = { origin: appOrigin, protocol: "xxx-app:", href, isMainFrame: true };
 
 describe("isolated-world cookie installation", () => {
-  it("DC-15/18/20 records on the isolated window and only consults an accessible srcdoc parent", () => {
+  it("records on the isolated window and only consults an accessible srcdoc parent", () => {
     const parent = {
       origin: appOrigin,
       location: { protocol: main.protocol, href },
@@ -41,14 +41,14 @@ describe("isolated-world cookie installation", () => {
     };
     expect(prepareCookieFrame(appOrigin, opaque, false).fetch).toBe(false);
   });
-  it.each([true, false])("DC-15/18/23 captures an app document, isMainFrame=%s", (isMainFrame) => {
+  it.each([true, false])("captures an app document, isMainFrame=%s", (isMainFrame) => {
     const frame = { ...main, isMainFrame };
     const snapshot = selectCookieInstallation(appOrigin, frame);
     frame.href += "/later";
     expect(snapshot).toEqual({ cookieApi: true, fetch: true, creationUrl: href });
   });
 
-  it("DC-18/21 nested srcdoc inherits the parent's original creation URL", () => {
+  it("nested srcdoc inherits the parent's original creation URL", () => {
     const parent = selectCookieInstallation(appOrigin, main);
     const frame = { ...main, protocol: "about:", href: "about:srcdoc", isMainFrame: false };
     const child = selectCookieInstallation(appOrigin, { ...frame, parentCreationUrl: parent.creationUrl });
@@ -58,7 +58,7 @@ describe("isolated-world cookie installation", () => {
   });
 
   it.each(["null", "https://shell", "file-assets://shell", "xxx-app://shell.example"])(
-    "DC-20/22 skips an opaque or foreign effective origin %s even with an app href",
+    "skips an opaque or foreign effective origin %s even with an app href",
     (origin) => {
       expect(selectCookieInstallation(appOrigin, { ...main, origin })).toEqual({
         cookieApi: false,
@@ -68,7 +68,7 @@ describe("isolated-world cookie installation", () => {
     },
   );
 
-  it("DC-21 only patches fetch in blob and leaves about:blank alone", () => {
+  it("only patches fetch in blob and leaves about:blank alone", () => {
     const frame = { ...main, isMainFrame: false, parentCreationUrl: href };
     expect(selectCookieInstallation(appOrigin, { ...frame, protocol: "blob:", href: "blob:" + href })).toEqual({
       cookieApi: false,

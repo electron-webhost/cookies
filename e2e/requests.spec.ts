@@ -1,6 +1,6 @@
 import { compareNative, expect, requestCookie, test } from "./fixture.ts";
 
-test("SRV | Set-Cookie on 204, 401 and 500 is stored before fetch resolves", async ({ fixture }) => {
+test("Set-Cookie on 204, 401 and 500 is stored before fetch resolves", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     const results = [];
     for (const status of [204, 401, 500]) {
@@ -20,7 +20,7 @@ test("SRV | Set-Cookie on 204, 401 and 500 is stored before fetch resolves", asy
 });
 
 for (const kind of ["FormData", "Blob", "ReadableStream", "keepalive"] as const) {
-  test("SRV | POST with " + kind + " preserves body, credentials and response cookies", async ({ fixture }) => {
+  test("POST with " + kind + " preserves body, credentials and response cookies", async ({ fixture }) => {
     const observe = async () => {
       await fixture.set(["sent=one; Path=/"]);
       const path = await fixture.replyPath(["stored=two; Path=/"], "/inspect");
@@ -95,7 +95,7 @@ for (const kind of ["FormData", "Blob", "ReadableStream", "keepalive"] as const)
   });
 }
 
-test("SRV | XMLHttpRequest sends and stores cookies while hiding Set-Cookie", async ({ fixture }) => {
+test("XMLHttpRequest sends and stores cookies while hiding Set-Cookie", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     await fixture.set(["sent=one; Path=/"]);
     const path = await fixture.replyPath(["stored=two; Path=/"]);
@@ -117,7 +117,7 @@ test("SRV | XMLHttpRequest sends and stores cookies while hiding Set-Cookie", as
   });
 });
 
-test("SRV | image, script and EventSource requests send and store cookies", async ({ fixture }) => {
+test("image, script and EventSource requests send and store cookies", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     await fixture.set(["sent=one; Path=/"]);
     const results = [];

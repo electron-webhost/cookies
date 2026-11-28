@@ -1,6 +1,6 @@
 import { expect, requestCookie, test } from "./fixture.ts";
 
-test("SRV-07/09 | cookies follow Chromium's initiator for main loads, the app and its workers", async ({ fixture }) => {
+test("cookies follow Chromium's initiator for main loads, the app and its workers", async ({ fixture }) => {
   const { app, page } = fixture;
   await fixture.set(["sid=trusted; Path=/; Secure; SameSite=None"]);
   const path = await fixture.replyPath(["main=ok; Path=/"]);
@@ -67,7 +67,7 @@ test("SRV-07/09 | cookies follow Chromium's initiator for main loads, the app an
   }
 });
 
-test("SRV-09 | an opaque srcdoc frame sends no cookies and cannot write through its response", async ({ fixture }) => {
+test("an opaque srcdoc frame sends no cookies and cannot write through its response", async ({ fixture }) => {
   const { page, app } = fixture;
   await fixture.set(["sid=trusted; Path=/; Secure; SameSite=None"]);
   await page.evaluate(() => {
@@ -92,7 +92,7 @@ test("SRV-09 | an opaque srcdoc frame sends no cookies and cannot write through 
   expect((await fixture.stored("jar")).map((c) => c.value)).toEqual(["trusted"]);
 });
 
-test("SRV-09 | other custom and native origins cannot read or replace jar cookies", async ({ fixture }) => {
+test("other custom and native origins cannot read or replace jar cookies", async ({ fixture }) => {
   await fixture.set(["sid=trusted; Secure; SameSite=None; Path=/"]);
   const other = await fixture.app.evaluate(() => globalThis.cookieFixture.otherOrigin);
   for (const origin of [other, fixture.origins.https]) {

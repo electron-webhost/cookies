@@ -1,6 +1,6 @@
 import { compareNative, expect, requestCookie, test } from "./fixture.ts";
 
-test("DC-01..10, DC-12, DC-15 | synchronous reads, writes, conversion and document URL", async ({ fixture }) => {
+test("synchronous reads, writes, conversion and document URL", async ({ fixture }) => {
   const { page } = fixture;
   const expiresAt = new Date(Date.now() + 3600_000).toUTCString();
   await compareNative(fixture, "/account/page", async (site) => {
@@ -103,7 +103,7 @@ test("DC-01..10, DC-12, DC-15 | synchronous reads, writes, conversion and docume
   });
 });
 
-test("DC-03 | script Paths match native on the wire for every printable ASCII character", async ({ fixture }) => {
+test("script Paths match native on the wire for every printable ASCII character", async ({ fixture }) => {
   await compareNative(fixture, "/", () =>
     fixture.page.evaluate(async () => {
       const paths = [
@@ -178,7 +178,7 @@ test("DC-03 | script Paths match native on the wire for every printable ASCII ch
   );
 });
 
-test("DC-11 | detached documents retain their native cookie accessors", async ({ fixture }) => {
+test("detached documents retain their native cookie accessors", async ({ fixture }) => {
   await compareNative(fixture, "/", () =>
     fixture.page.evaluate(() => {
       document.cookie = "owner=live";
@@ -198,7 +198,7 @@ test("DC-11 | detached documents retain their native cookie accessors", async ({
   );
 });
 
-test("DC-04a, CS-15 | Partitioned is Secure and shares the ordinary identity only in the jar", async ({ fixture }) => {
+test("Partitioned is Secure and shares the ordinary identity only in the jar", async ({ fixture }) => {
   for (const site of ["https", "localhost", "jar"] as const) {
     await fixture.visit(site);
     const result = await fixture.page.evaluate(async () => {
@@ -235,7 +235,7 @@ test("DC-04a, CS-15 | Partitioned is Secure and shares the ordinary identity onl
   }
 });
 
-test("DC-14 | clean restart preserves persistent script cookies only", async ({ fixture, restart }) => {
+test("clean restart preserves persistent script cookies only", async ({ fixture, restart }) => {
   await fixture.page.evaluate(() => {
     document.cookie = "keep=one; Max-Age=3600";
     document.cookie = "drop=two";
@@ -245,9 +245,7 @@ test("DC-14 | clean restart preserves persistent script cookies only", async ({ 
   expect(await next.page.evaluate(() => document.cookie)).toBe("keep=one");
 });
 
-test("DC-17/17a | script, structured and server Domain writes share an identity separate from host-only", async ({
-  fixture,
-}) => {
+test("script, structured and server Domain writes share an identity separate from host-only", async ({ fixture }) => {
   // A single-label native localhost treats its own Domain as host-only. Compare the ordinary domain here.
   const observations = [];
   for (const site of ["https", "jar"] as const) {
@@ -284,7 +282,7 @@ test("DC-17/17a | script, structured and server Domain writes share an identity 
   expect(observations[1].end).toEqual([expect.objectContaining({ domain: null, value: "host" })]);
 });
 
-test("DC-24 | script and server exchange UTF-8 bytes and the jar ignores invalid UTF-8", async ({ fixture }) => {
+test("script and server exchange UTF-8 bytes and the jar ignores invalid UTF-8", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     await fixture.page.evaluate(() => {
       document.cookie = "out=中文";
@@ -299,7 +297,7 @@ test("DC-24 | script and server exchange UTF-8 bytes and the jar ignores invalid
   expect((await fixture.stored("jar")).map((c) => c.name)).not.toContain("invalid");
 });
 
-test("DC-01 | equal-path order after a value-changing overwrite", async ({ fixture }) => {
+test("equal-path order after a value-changing overwrite", async ({ fixture }) => {
   const { page } = fixture;
   await compareNative(fixture, "/", async () => {
     const order = await page.evaluate(() => {
@@ -316,9 +314,7 @@ test("DC-01 | equal-path order after a value-changing overwrite", async ({ fixtu
   });
 });
 
-test("DC-24 | Unicode names, astral values and isolated surrogates across script APIs and the wire", async ({
-  fixture,
-}) => {
+test("Unicode names, astral values and isolated surrogates across script APIs and the wire", async ({ fixture }) => {
   let native: unknown;
   await compareNative(
     fixture,
@@ -367,7 +363,7 @@ test("DC-24 | Unicode names, astral values and isolated surrogates across script
   );
 });
 
-test("DC-12 | beforeunload and pagehide writes survive a document navigation", async ({ fixture }) => {
+test("beforeunload and pagehide writes survive a document navigation", async ({ fixture }) => {
   await compareNative(fixture, "/account/page", async (site) => {
     await fixture.page.evaluate(() => {
       for (const name of ["beforeunload", "pagehide"]) {

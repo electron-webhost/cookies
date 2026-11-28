@@ -27,7 +27,7 @@ function release(fixture: Fixture) {
   return fixture.app.evaluate(() => globalThis.cookieFixture.workers.release());
 }
 
-test("SW-08 | a stopped registration wakes on a matching change, including the first change after clean restart", async ({
+test("a stopped registration wakes on a matching change, including the first change after clean restart", async ({
   fixture,
   restart,
 }) => {
@@ -62,7 +62,7 @@ test("SW-08 | a stopped registration wakes on a matching change, including the f
 
 for (const point of ["index-written", "native-complete"] as const) {
   test(
-    "SW-08 | hard kill at " + point + " retains the hint; native subscriptions determine first delivery",
+    "hard kill at " + point + " retains the hint; native subscriptions determine first delivery",
     async ({ fixture, restart }) => {
       // The launch page is outside the scope. Observing a BroadcastChannel cannot wake the worker.
       await register(fixture.page);
@@ -103,9 +103,7 @@ for (const point of ["index-written", "native-complete"] as const) {
   );
 }
 
-test("SW-09 | unregister drops A's queued events; B keeps its first subscription time on repeat", async ({
-  fixture,
-}) => {
+test("unregister drops A's queued events; B keeps its first subscription time on repeat", async ({ fixture }) => {
   const { page } = fixture;
   await register(page);
   await observe(page);
@@ -144,7 +142,7 @@ test("SW-09 | unregister drops A's queued events; B keeps its first subscription
   expect(await command(page, { kind: "events" })).toMatchObject([{ version: "B", changed: [{ value: "first-B" }] }]);
 });
 
-test("SW-12a | external unregister shares one wake schedule and the replacement receives the next change", async ({
+test("external unregister shares one wake schedule and the replacement receives the next change", async ({
   fixture,
 }) => {
   const { page, app } = fixture;
@@ -208,7 +206,7 @@ test("SW-12a | external unregister shares one wake schedule and the replacement 
   ]);
 });
 
-test("SW-09 | eligibility follows main's changed callback when a pre-subscription notification arrives late", async ({
+test("eligibility follows main's changed callback when a pre-subscription notification arrives late", async ({
   fixture,
 }) => {
   const { page } = fixture;
@@ -245,7 +243,7 @@ test("SW-09 | eligibility follows main's changed callback when a pre-subscriptio
   );
 });
 
-test("SW-12e | losing a granted unregister frame leaves the live registration wake-only until resubscribe", async ({
+test("losing a granted unregister frame leaves the live registration wake-only until resubscribe", async ({
   fixture,
 }) => {
   const { page } = fixture;
@@ -277,7 +275,7 @@ test("SW-12e | losing a granted unregister frame leaves the live registration wa
   expect(await command(page, { kind: "events" })).toMatchObject([{ changed: [{ value: "restored" }] }]);
 });
 
-test("SW-09 | unregister keeps Chromium's result when wake-index cleanup cannot write", async ({ fixture }) => {
+test("unregister keeps Chromium's result when wake-index cleanup cannot write", async ({ fixture }) => {
   const { page } = fixture;
   const temporaryFile = join(await fixture.app.evaluate(({ app }) => app.getPath("userData")), "wake-index.json.new");
   for (const subscribed of [false, true]) {
@@ -298,7 +296,7 @@ test("SW-09 | unregister keeps Chromium's result when wake-index cleanup cannot 
   expect(await index(fixture)).toEqual([expect.objectContaining({ name: "current", eligible: true })]);
 });
 
-test("SW-10 | during update only the active version handles cookiechange", async ({ fixture }) => {
+test("during update only the active version handles cookiechange", async ({ fixture }) => {
   const { page } = fixture;
   await register(page);
   await fixture.visit("jar", scope + "page");
@@ -325,9 +323,7 @@ test("SW-10 | during update only the active version handles cookiechange", async
   expect(await waitForChanges(page, 1)).toMatchObject([{ version: "B", changed: [{ value: "after-update" }] }]);
 });
 
-test("SW-11/12/12c | append waitUntil after dispatch; only the last settlement releases the native task", async ({
-  fixture,
-}) => {
+test("append waitUntil after dispatch; only the last settlement releases the native task", async ({ fixture }) => {
   const { page } = fixture;
   await register(page);
   await observe(page);
@@ -344,7 +340,7 @@ test("SW-11/12/12c | append waitUntil after dispatch; only the last settlement r
   expect(await command(page, { kind: "late" })).toBe("InvalidStateError");
 });
 
-test("SW-11 | a settlement reaction can append a cookiechange lifetime promise", async ({ fixture }) => {
+test("a settlement reaction can append a cookiechange lifetime promise", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     const { page } = fixture;
     await register(page);
@@ -364,7 +360,7 @@ test("SW-11 | a settlement reaction can append a cookiechange lifetime promise",
   });
 });
 
-test("SW-12 (slow) | waitUntil keeps the same worker alive across idle termination", async ({ fixture }) => {
+test("(slow) waitUntil keeps the same worker alive across idle termination", async ({ fixture }) => {
   test.setTimeout(150_000);
   const { page } = fixture;
   await observe(page);
@@ -401,7 +397,7 @@ test("SW-12 (slow) | waitUntil keeps the same worker alive across idle terminati
 
 test.describe("short native task timeout", () => {
   test.use({ taskTimeoutMs: 2000 });
-  test("SW-12b | timeout finishes the worker event even while its promise remains pending", async ({ fixture }) => {
+  test("timeout finishes the worker event even while its promise remains pending", async ({ fixture }) => {
     const { page } = fixture;
     await register(page);
     await observe(page);
@@ -415,7 +411,7 @@ test.describe("short native task timeout", () => {
   });
 });
 
-test("SW-13 | A waits for B in the same registration and both native tasks end", async ({ fixture }) => {
+test("A waits for B in the same registration and both native tasks end", async ({ fixture }) => {
   const { page } = fixture;
   await register(page);
   await observe(page);
@@ -431,7 +427,7 @@ test("SW-13 | A waits for B in the same registration and both native tasks end",
   expect(await command(page, { kind: "late" })).toBe("InvalidStateError");
 });
 
-test("SW-07/08 | overlapping registrations wake independently and an unmatched stopped worker stays asleep", async ({
+test("overlapping registrations wake independently and an unmatched stopped worker stays asleep", async ({
   fixture,
 }) => {
   const { page } = fixture;

@@ -11,7 +11,7 @@ import {
   write,
 } from "./service-worker-fixture.ts";
 
-test("SW-01/03/04/14 | a top-level read uses the script path; worker and window share writes", async ({ fixture }) => {
+test("a top-level read uses the script path; worker and window share writes", async ({ fixture }) => {
   const reads = [];
   const startups = [];
   for (const site of ["https", "jar"] as const) {
@@ -51,7 +51,7 @@ test("SW-01/03/04/14 | a top-level read uses the script path; worker and window 
   expect(reads[1]).toEqual(reads[0]);
 });
 
-test("SW-05 | a native HTTPS worker keeps its cookie store and cannot invoke the jar reader", async ({ fixture }) => {
+test("a native HTTPS worker keeps its cookie store and cannot invoke the jar reader", async ({ fixture }) => {
   await write(fixture.page, "private-probe", "jar");
   await fixture.visit("https");
   await register(fixture.page);
@@ -68,9 +68,7 @@ test("SW-05 | a native HTTPS worker keeps its cookie store and cannot invoke the
   }
 });
 
-test("SW-06 | subscribe and unsubscribe across contexts use the registration scope on both sites", async ({
-  fixture,
-}) => {
+test("subscribe and unsubscribe across contexts use the registration scope on both sites", async ({ fixture }) => {
   const { page } = fixture;
   for (const site of ["https", "jar"] as const) {
     await fixture.visit(site);
@@ -90,9 +88,7 @@ test("SW-06 | subscribe and unsubscribe across contexts use the registration sco
   }
 });
 
-test("SW-07 | native and jar cookiechange dictionaries agree for matching writes and deletions", async ({
-  fixture,
-}) => {
+test("native and jar cookiechange dictionaries agree for matching writes and deletions", async ({ fixture }) => {
   const { page } = fixture;
   const results = [];
   for (const site of ["https", "jar"] as const) {
@@ -121,9 +117,7 @@ test("SW-07 | native and jar cookiechange dictionaries agree for matching writes
   expect(results[1]).toStrictEqual(results[0]);
 });
 
-test("SW-02, SRV-07/09 | worker credentials, initiator and a controlled fetch reissued with include", async ({
-  fixture,
-}) => {
+test("worker credentials, initiator and a controlled fetch reissued with include", async ({ fixture }) => {
   const { page, app } = fixture;
   await register(page);
   await fixture.visit("jar", scope + "page");
@@ -170,65 +164,60 @@ test("SW-02, SRV-07/09 | worker credentials, initiator and a controlled fetch re
 });
 
 for (const registrationScope of [scope, "/"]) {
-  test(
-    "SW-03 | read URL resolution, filtering and errors with registration " + registrationScope,
-    async ({ fixture }) => {
-      const results = [];
-      for (const site of ["https", "jar"] as const) {
-        await fixture.visit(site);
-        const { page } = fixture;
-        await register(page, "", "active", registrationScope);
-        await fixture.set([
-          "visibility=scope; Path=/area",
-          "visibility=script; Path=/scripts",
-          "visibility=nested; Path=" + script + "/nested",
-        ]);
-        const urls = [
-          script,
-          "#fragment",
-          "./service-worker.js",
-          "child",
-          "child/../service-worker.js",
-          "./service-worker.js-suffix",
-          "./service-worker.js/nested/page#part",
-          "/area/",
-          "/area/sub/page",
-          "../area/page",
-          "/outside/",
-          "https://foreign.test/",
-          "https://[",
-        ];
-        const rows = [];
-        for (const method of ["get", "getAll"] as const) {
-          for (const url of urls) {
-            rows.push({
-              method,
-              url,
-              result: await command(page, { kind: "read-url", method, url, record: true }, "active", registrationScope),
-            });
-          }
+  test("read URL resolution, filtering and errors with registration " + registrationScope, async ({ fixture }) => {
+    const results = [];
+    for (const site of ["https", "jar"] as const) {
+      await fixture.visit(site);
+      const { page } = fixture;
+      await register(page, "", "active", registrationScope);
+      await fixture.set([
+        "visibility=scope; Path=/area",
+        "visibility=script; Path=/scripts",
+        "visibility=nested; Path=" + script + "/nested",
+      ]);
+      const urls = [
+        script,
+        "#fragment",
+        "./service-worker.js",
+        "child",
+        "child/../service-worker.js",
+        "./service-worker.js-suffix",
+        "./service-worker.js/nested/page#part",
+        "/area/",
+        "/area/sub/page",
+        "../area/page",
+        "/outside/",
+        "https://foreign.test/",
+        "https://[",
+      ];
+      const rows = [];
+      for (const method of ["get", "getAll"] as const) {
+        for (const url of urls) {
+          rows.push({
+            method,
+            url,
+            result: await command(page, { kind: "read-url", method, url, record: true }, "active", registrationScope),
+          });
         }
-        await test.info().attach(site + " worker URL results", {
-          body: JSON.stringify(rows, null, 2),
-          contentType: "application/json",
-        });
-        results.push(rows);
       }
-      expect(results[1]).toStrictEqual(results[0]);
-      const [native] = results;
-      expect(native.find((r) => r.method === "get" && r.url === "./service-worker.js")?.result).toMatchObject({
-        value: "script",
+      await test.info().attach(site + " worker URL results", {
+        body: JSON.stringify(rows, null, 2),
+        contentType: "application/json",
       });
-      expect(
-        native.find((r) => r.method === "getAll" && r.url === "./service-worker.js/nested/page#part")?.result,
-      ).toMatchObject([{ value: "nested" }, { value: "script" }]);
-    },
-  );
+      results.push(rows);
+    }
+    expect(results[1]).toStrictEqual(results[0]);
+    const [native] = results;
+    expect(native.find((r) => r.method === "get" && r.url === "./service-worker.js")?.result).toMatchObject({
+      value: "script",
+    });
+    expect(
+      native.find((r) => r.method === "getAll" && r.url === "./service-worker.js/nested/page#part")?.result,
+    ).toMatchObject([{ value: "nested" }, { value: "script" }]);
+  });
 }
 
-test("SW-03 | a script-prefix URL outside the registration returns the same path cookie on both sites", async ({
-  fixture,
-}) => {
+test("a script-prefix URL outside the registration returns the same path cookie on both sites", async ({ fixture }) => {
   const results = [];
   for (const site of ["https", "jar"] as const) {
     await fixture.visit(site);
@@ -246,7 +235,7 @@ test("SW-03 | a script-prefix URL outside the registration returns the same path
   expect(results[1]).toStrictEqual(results[0]);
 });
 
-test("SW-03 | set and delete ignore url and preserve default and empty paths", async ({ fixture }) => {
+test("set and delete ignore url and preserve default and empty paths", async ({ fixture }) => {
   const results = [];
   for (const site of ["https", "jar"] as const) {
     await fixture.visit(site);
@@ -277,9 +266,7 @@ test("SW-03 | set and delete ignore url and preserve default and empty paths", a
   expect(results[1]).toStrictEqual(results[0]);
 });
 
-test("SW-06 | wildcard and URL subscriptions resolve against the registration from either context", async ({
-  fixture,
-}) => {
+test("wildcard and URL subscriptions resolve against the registration from either context", async ({ fixture }) => {
   const results = [];
   for (const site of ["https", "jar"] as const) {
     await fixture.visit(site, "/client/page");
@@ -331,7 +318,7 @@ test("SW-06 | wildcard and URL subscriptions resolve against the registration fr
   expect(results[1]).toStrictEqual(results[0]);
 });
 
-test("SW-07 | wildcard, parent path, domain, HttpOnly and expiry changes reach oncookiechange", async ({ fixture }) => {
+test("wildcard, parent path, domain, HttpOnly and expiry changes reach oncookiechange", async ({ fixture }) => {
   const expires = Math.floor(Date.now() / 1000) * 1000 + 3600_000;
   const results = [];
   for (const site of ["https", "jar"] as const) {

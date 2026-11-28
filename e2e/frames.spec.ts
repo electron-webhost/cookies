@@ -27,7 +27,7 @@ async function expectOpaqueDenial({ app }: Fixture, url: string) {
     });
 }
 
-test("DC-18/20/21 | inherited srcdoc URL and sandboxed read/write behavior match native", async ({ fixture }) => {
+test("inherited srcdoc URL and sandboxed read/write behavior match native", async ({ fixture }) => {
   await compareNative(fixture, "/account/page", async (site) => {
     const { page } = fixture;
     await fixture.set(["scope=visible; Path=/account", "root=visible; Path=/"]);
@@ -84,7 +84,7 @@ test("DC-18/20/21 | inherited srcdoc URL and sandboxed read/write behavior match
   });
 });
 
-test("DC-18/CS-03 | borrowed parent cookie APIs use the child document's creation URL", async ({ fixture }) => {
+test("borrowed parent cookie APIs use the child document's creation URL", async ({ fixture }) => {
   await compareNative(fixture, "/parent/page", async () => {
     await fixture.set(["theme=blue; Path=/parent", "theme=green; Path=/child", "shield=private; HttpOnly; Path=/"]);
     const results = [];
@@ -183,7 +183,7 @@ test("DC-18/CS-03 | borrowed parent cookie APIs use the child document's creatio
   });
 });
 
-test("DC-20 | paired CSP sandbox policies govern writes and subresource cookies", async ({ fixture }) => {
+test("paired CSP sandbox policies govern writes and subresource cookies", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     const results = [];
     await fixture.set(["private=only-parent; Path=/"]);
@@ -236,7 +236,7 @@ test("DC-20 | paired CSP sandbox policies govern writes and subresource cookies"
   });
 });
 
-test("DC-21/25 | about:blank and blob documents preserve their cookie and fetch boundaries", async ({ fixture }) => {
+test("about:blank and blob documents preserve their cookie and fetch boundaries", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     await fixture.set(["root=visible; Path=/"]);
     const { page } = fixture;
@@ -325,7 +325,7 @@ test("DC-21/25 | about:blank and blob documents preserve their cookie and fetch 
   });
 });
 
-test("DC-22/23 | foreign frames keep their native cookie and fetch APIs", async ({ fixture }) => {
+test("foreign frames keep their native cookie and fetch APIs", async ({ fixture }) => {
   const other = await fixture.app.evaluate(() => globalThis.cookieFixture.otherOrigin);
   const baselines = new Map<string, unknown>();
   for (const site of ["localhost", "https", "jar"] as const) {
@@ -380,7 +380,7 @@ test("DC-22/23 | foreign frames keep their native cookie and fetch APIs", async 
   }
 });
 
-test("DC-18 | nested srcdoc inherits the document cookie URL for mutations, events and fetch", async ({ fixture }) => {
+test("nested srcdoc inherits the document cookie URL for mutations, events and fetch", async ({ fixture }) => {
   await compareNative(
     fixture,
     "/account/page",
@@ -434,7 +434,7 @@ test("DC-18 | nested srcdoc inherits the document cookie URL for mutations, even
   );
 });
 
-test("DC-21 | blob and srcdoc without a parent cookie URL retain native registration methods", async ({ fixture }) => {
+test("blob and srcdoc without a parent cookie URL retain native registration methods", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     const { page } = fixture;
     await fixture.set(["root=visible; Path=/"]);
@@ -476,9 +476,7 @@ test("DC-21 | blob and srcdoc without a parent cookie URL retain native registra
   });
 });
 
-test("DC-21 | direct registration lookup from initial blank, navigated blank, blob and nested srcdoc", async ({
-  fixture,
-}) => {
+test("direct registration lookup from initial blank, navigated blank, blob and nested srcdoc", async ({ fixture }) => {
   await compareNative(fixture, "/", async (site) => {
     const { page } = fixture;
     const { scope: url } = await register(page);

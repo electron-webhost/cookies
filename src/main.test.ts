@@ -473,12 +473,12 @@ describe("server cookie writes", () => {
   });
 
   it.each([
-    ["__Secure-sid", "bad"],
-    ["__Http-sid", "bad; Secure"],
-    ["__http-sid", "bad; Secure"],
-    ["sid", "x".repeat(4097)],
-    ["sid", "bad; SameSite=None"],
-  ])("preserves an old HttpOnly %s when Chromium rejects the probe", async (name, invalid) => {
+    { name: "__Secure-sid", invalid: "bad", reason: "a missing Secure attribute" },
+    { name: "__Http-sid", invalid: "bad; Secure", reason: "a missing HttpOnly attribute" },
+    { name: "__http-sid", invalid: "bad; Secure", reason: "a missing HttpOnly attribute" },
+    { name: "sid", invalid: "x".repeat(4097), reason: "an oversized value" },
+    { name: "sid", invalid: "bad; SameSite=None", reason: "SameSite=None without Secure" },
+  ])("preserves an old HttpOnly $name when Chromium rejects the probe for $reason", async ({ name, invalid }) => {
     const store = fakeStore();
     const { jar, probe, fromPartition, installPermissionPolicy } = setup(store);
     await jar.storeResponseCookies(response(name + "=old; Secure; HttpOnly"), req());

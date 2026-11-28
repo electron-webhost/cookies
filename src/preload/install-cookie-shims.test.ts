@@ -106,7 +106,7 @@ describe("serialized main-world cookie installer", () => {
     expect(bridge.getAll).toHaveBeenCalledExactlyOnceWith(creationUrl, "a");
   });
 
-  it("DC-08/12/15/16 passes sync replies and DOMString assignments with the creation URL", () => {
+  it("passes sync replies and DOMString assignments with the creation URL", () => {
     const { page, bridge } = install();
     const convert = vi.fn<(hint: string) => string>((hint: string) => hint + "=中文");
     bridge.setCookie.mockImplementationOnce((_url, text) => {
@@ -256,7 +256,7 @@ describe("serialized main-world cookie installer", () => {
     expect(caller.bridge.set).not.toHaveBeenCalled();
   });
 
-  it("DC-11 delegates other documents and invalid receivers to the original accessors", () => {
+  it("delegates other documents and invalid receivers to the original accessors", () => {
     const { page, bridge, originalCookie } = install();
     for (const other of [
       page.document.implementation.createHTMLDocument(),
@@ -271,7 +271,7 @@ describe("serialized main-world cookie installer", () => {
     expect(bridge.setCookie).not.toHaveBeenCalled();
   });
 
-  it("CS-01/02 reads exact names, keeps order and returns page-owned results", async () => {
+  it("reads exact names, keeps order and returns page-owned results", async () => {
     const { bridge, store, page } = install();
     bridge.getAll.mockResolvedValue({
       ok: true,
@@ -290,26 +290,23 @@ describe("serialized main-world cookie installer", () => {
     await expect(store.get({})).rejects.toThrow(page.TypeError);
   });
 
-  it.each(["get", "getAll"] as const)(
-    "DC-15/CS-03 resolves %s URLs against the creation URL after pushState",
-    async (method) => {
-      const url = location.origin + "/catalog/page?q=1";
-      const { page, store, bridge } = install({ cookieApi: true, fetch: true, creationUrl: url });
-      page.history.pushState(null, "", "/elsewhere/new?q=2");
-      const accepted = ["", "#new", "?q=1#fragment", "page?q=1", "../catalog/page?q=1#fragment", url];
-      for (const candidate of accepted) await store[method]({ url: candidate });
-      for (const candidate of [page.location.href, "?q=2", "page", "page/?q=1", "new?q=2", "https://["]) {
-        const rejected = store[method]({ url: candidate });
-        await expect(rejected).rejects.toBeInstanceOf(page.TypeError);
-        await expect(rejected).rejects.toMatchObject({
-          message: `Failed to execute '${method}' on 'CookieStore': URL must match the document URL`,
-        });
-      }
-      expect(bridge.getAll.mock.calls).toEqual(accepted.map(() => [url, undefined]));
-    },
-  );
+  it.each(["get", "getAll"] as const)("resolves %s URLs against the creation URL after pushState", async (method) => {
+    const url = location.origin + "/catalog/page?q=1";
+    const { page, store, bridge } = install({ cookieApi: true, fetch: true, creationUrl: url });
+    page.history.pushState(null, "", "/elsewhere/new?q=2");
+    const accepted = ["", "#new", "?q=1#fragment", "page?q=1", "../catalog/page?q=1#fragment", url];
+    for (const candidate of accepted) await store[method]({ url: candidate });
+    for (const candidate of [page.location.href, "?q=2", "page", "page/?q=1", "new?q=2", "https://["]) {
+      const rejected = store[method]({ url: candidate });
+      await expect(rejected).rejects.toBeInstanceOf(page.TypeError);
+      await expect(rejected).rejects.toMatchObject({
+        message: `Failed to execute '${method}' on 'CookieStore': URL must match the document URL`,
+      });
+    }
+    expect(bridge.getAll.mock.calls).toEqual(accepted.map(() => [url, undefined]));
+  });
 
-  it("CS-03 keeps the original URL for implicit reads when the document loads with a fragment", async () => {
+  it("keeps the original URL for implicit reads when the document loads with a fragment", async () => {
     const { store, bridge, page } = install();
     await store.getAll();
     for (const url of [creationUrl, "#new", "?q=1"]) {
@@ -335,7 +332,7 @@ describe("serialized main-world cookie installer", () => {
     },
   );
 
-  it("CS-05/06/08/15 normalizes writes and expires the same identity for delete", async () => {
+  it("normalizes writes and expires the same identity for delete", async () => {
     const { store, bridge } = install();
     await store.set("a", "b");
     expect(bridge.set).toHaveBeenLastCalledWith(creationUrl, sample);
@@ -401,7 +398,7 @@ describe("serialized main-world cookie installer", () => {
       "Failed to read the 'sameSite' property from 'CookieInit': The provided value 'bad\ud800' is not a valid enum value of type CookieSameSite.",
     ],
     [{ name: "a" }, "Failed to read the 'value' property from 'CookieInit': Required member is undefined."],
-  ] as const)("CS-07 rejects invalid dictionary %# before IPC", async (input, message) => {
+  ] as const)("rejects invalid dictionary %# before IPC", async (input, message) => {
     const { page, store, bridge } = install();
     const pending = Reflect.apply(store.set, store, [input]);
     await expect(pending).rejects.toBeInstanceOf(page.TypeError);
@@ -412,7 +409,7 @@ describe("serialized main-world cookie installer", () => {
     expect(bridge.set).not.toHaveBeenCalled();
   });
 
-  it("CS-05/07 performs Web IDL overload conversion once and counts UTF-8 bytes", async () => {
+  it("performs Web IDL overload conversion once and counts UTF-8 bytes", async () => {
     const { store, page, bridge } = install();
     const convert = vi.fn<(hint: string) => string>(() => "\t a ");
     await Reflect.apply(store.set, store, [{ [Symbol.toPrimitive]: convert }, "中".repeat(1365)]);
@@ -425,7 +422,7 @@ describe("serialized main-world cookie installer", () => {
     expect(bridge.set).toHaveBeenCalledTimes(1);
   });
 
-  it("CS-07 distinguishes a null set argument from an empty CookieInit dictionary", async () => {
+  it("distinguishes a null set argument from an empty CookieInit dictionary", async () => {
     const { store, bridge } = install();
     for (const [input, reason] of [
       [null, "The provided value is not of type 'CookieInit'."],
@@ -439,7 +436,7 @@ describe("serialized main-world cookie installer", () => {
     expect(bridge.set).not.toHaveBeenCalled();
   });
 
-  it("CS-09/14 rebuilds structured errors in the page realm and recovers", async () => {
+  it("rebuilds structured errors in the page realm and recovers", async () => {
     const { page, bridge, store } = install();
     const failure = { name: "TypeError", message: malformed };
     for (const method of ["set", "delete"] as const) {
@@ -494,54 +491,51 @@ describe("serialized main-world cookie installer", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
-  it.each(["onchange", "addEventListener"])(
-    "CS-11/13 registers once via %s and drops stale document pushes",
-    (first) => {
-      const { page, bridge, store } = install();
-      const one = vi.fn<(event: CookieChangeEvent) => void>();
-      const two = vi.fn<(event: CookieChangeEvent) => void>();
-      Reflect.apply(store.addEventListener, store, ["anything", one]);
-      Reflect.apply(store.addEventListener, store, ["change", null]);
-      const controller = new page.AbortController();
-      controller.abort();
-      store.addEventListener("change", two, { signal: controller.signal });
-      expect(bridge.registerChanges).not.toHaveBeenCalled();
-      if (first === "onchange") store.onchange = one;
-      store.addEventListener("change", two);
-      store.onchange = one;
-      expect(bridge.registerChanges).toHaveBeenCalledTimes(1);
-      const [url, id, receive] = bridge.registerChanges.mock.calls[0];
-      expect([url, id]).toEqual([creationUrl, documentId]);
-      receive({ documentId: "old", changed: [sample], deleted: [] });
-      expect(one).not.toHaveBeenCalled();
-      expect(two).not.toHaveBeenCalled();
-      receive({ documentId, changed: [sample], deleted: [] });
-      const event = one.mock.calls[0][0];
-      expect(event).toBeInstanceOf(page.CookieChangeEvent);
-      expect(event.target).toBe(store);
-      expect(event.changed).toEqual([sample]);
-      expect(two).toHaveBeenCalledWith(event);
-      const deleted = {
-        name: sample.name,
-        domain: null,
-        path: "/",
-        sameSite: "strict",
-        secure: true,
-        partitioned: false,
-      } as const;
-      receive({ documentId, changed: [], deleted: [deleted] });
-      expect(one.mock.calls[1][0].deleted[0]).toEqual(deleted);
-      store.onchange = null;
-      store.removeEventListener("change", two);
-      receive({ documentId, changed: [], deleted: [deleted] });
-      expect(one).toHaveBeenCalledTimes(2);
-      expect(two).toHaveBeenCalledTimes(2);
-    },
-  );
+  it.each(["onchange", "addEventListener"])("registers once via %s and drops stale document pushes", (first) => {
+    const { page, bridge, store } = install();
+    const one = vi.fn<(event: CookieChangeEvent) => void>();
+    const two = vi.fn<(event: CookieChangeEvent) => void>();
+    Reflect.apply(store.addEventListener, store, ["anything", one]);
+    Reflect.apply(store.addEventListener, store, ["change", null]);
+    const controller = new page.AbortController();
+    controller.abort();
+    store.addEventListener("change", two, { signal: controller.signal });
+    expect(bridge.registerChanges).not.toHaveBeenCalled();
+    if (first === "onchange") store.onchange = one;
+    store.addEventListener("change", two);
+    store.onchange = one;
+    expect(bridge.registerChanges).toHaveBeenCalledTimes(1);
+    const [url, id, receive] = bridge.registerChanges.mock.calls[0];
+    expect([url, id]).toEqual([creationUrl, documentId]);
+    receive({ documentId: "old", changed: [sample], deleted: [] });
+    expect(one).not.toHaveBeenCalled();
+    expect(two).not.toHaveBeenCalled();
+    receive({ documentId, changed: [sample], deleted: [] });
+    const event = one.mock.calls[0][0];
+    expect(event).toBeInstanceOf(page.CookieChangeEvent);
+    expect(event.target).toBe(store);
+    expect(event.changed).toEqual([sample]);
+    expect(two).toHaveBeenCalledWith(event);
+    const deleted = {
+      name: sample.name,
+      domain: null,
+      path: "/",
+      sameSite: "strict",
+      secure: true,
+      partitioned: false,
+    } as const;
+    receive({ documentId, changed: [], deleted: [deleted] });
+    expect(one.mock.calls[1][0].deleted[0]).toEqual(deleted);
+    store.onchange = null;
+    store.removeEventListener("change", two);
+    receive({ documentId, changed: [], deleted: [deleted] });
+    expect(one).toHaveBeenCalledTimes(2);
+    expect(two).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("serialized fetch wrapper", () => {
-  it("DC-25/E uses the captured constructors, getters and header methods after installation", async () => {
+  it("uses the captured constructors, getters and header methods after installation", async () => {
     const { page, fetch } = install();
     const credentials = vi.spyOn(page.Request.prototype, "credentials", "get").mockImplementation(() => "include");
     const set = vi.spyOn(page.Headers.prototype, "set").mockImplementation(() => {
@@ -562,7 +556,7 @@ describe("serialized fetch wrapper", () => {
       credentials.mockRestore();
     }
   });
-  it("DC-25 rejects the original throwing getter exactly once without fetching", async () => {
+  it("rejects the original throwing getter exactly once without fetching", async () => {
     const { page, fetch } = install();
     const error = new Error("first read fails");
     const getter = vi
@@ -581,7 +575,7 @@ describe("serialized fetch wrapper", () => {
     expect(fetch.mock.calls).toEqual([[]]);
   });
 
-  it("DC-25/SRV-07 uses internal request slots, cleans stale markers and preserves this", async () => {
+  it("uses internal request slots, cleans stale markers and preserves this", async () => {
     const { page, fetch } = install();
     const req = new Request(creationUrl, { credentials: "omit" });
     const overridden = vi.fn<() => never>(() => {
@@ -605,7 +599,7 @@ describe("serialized fetch wrapper", () => {
     expect(fetch.mock.calls[3][0]!.headers.get(markerHeader)).toBe("caller");
   });
 
-  it("DC-21/25 a fetch-only installation leaves cookie APIs alone and rejects a blob-relative URL", async () => {
+  it("a fetch-only installation leaves cookie APIs alone and rejects a blob-relative URL", async () => {
     const { page, fetch, bridge } = install({ cookieApi: false, fetch: true, creationUrl: null });
     expect(page.cookieStore).toBeUndefined();
     expect(page.document.cookie).toBe("");

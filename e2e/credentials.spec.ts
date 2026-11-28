@@ -1,7 +1,7 @@
 import { OMIT_COOKIES_HEADER } from "../src/shared.ts";
 import { compareNative, expect, type Fixture, requestCookie, type Site, test } from "./fixture.ts";
 
-test("SRV-07 | effective window credentials control request and response cookies", async ({ fixture }) => {
+test("effective window credentials control request and response cookies", async ({ fixture }) => {
   await fixture.set(["sid=initial; Path=/"]);
   for (const [mode, credentials, expectedMarker, visible] of [
     ["cors", "omit", "1", false],
@@ -41,9 +41,7 @@ test("SRV-07 | effective window credentials control request and response cookies
   expect(await fixture.stored("https")).toEqual([]);
 });
 
-test("DC-25 | fetch returns rejected promises, evaluates getters once and uses Request internal slots", async ({
-  fixture,
-}) => {
+test("fetch returns rejected promises, evaluates getters once and uses Request internal slots", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     await fixture.set(["sid=original; Path=/"]);
     const path = await fixture.replyPath(["side=effect; Path=/"]);
@@ -88,7 +86,7 @@ test("DC-25 | fetch returns rejected promises, evaluates getters once and uses R
   });
 });
 
-test("SRV-07 | window fetch defaults to same-origin credentials", async ({ fixture }) => {
+test("window fetch defaults to same-origin credentials", async ({ fixture }) => {
   await compareNative(fixture, "/", async () => {
     await fixture.set(["sid=before; Path=/"]);
     const path = await fixture.replyPath(["sid=after; Path=/"]);
@@ -108,7 +106,7 @@ for (const [kind, route] of [
   ["manifest", "/manifest.webmanifest"],
   ["module worker", "/module-worker.js"],
 ] as const) {
-  test("SRV-07 | browser-managed credentials for " + kind, async ({ fixture }) => {
+  test("browser-managed credentials for " + kind, async ({ fixture }) => {
     await compareNative(
       fixture,
       "/",
@@ -159,7 +157,7 @@ for (const [kind, route] of [
   });
 }
 
-test("SRV-07 | browser-managed credentials for Cache.add and the Cache.put scheme restriction", async ({ fixture }) => {
+test("browser-managed credentials for Cache.add and the Cache.put scheme restriction", async ({ fixture }) => {
   const scheme = new URL(fixture.origins.jar).protocol.slice(0, -1);
   await compareNative(
     fixture,

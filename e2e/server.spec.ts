@@ -1,6 +1,6 @@
 import { compareNative, expect, requestCookie, test } from "./fixture.ts";
 
-test("SRV-04 | the last accepted Set-Cookie for an identity wins, including deletion", async ({ fixture }) => {
+test("the last accepted Set-Cookie for an identity wins, including deletion", async ({ fixture }) => {
   for (const site of ["https", "jar"] as const) {
     await fixture.visit(site);
     for (const { batch, expected } of [
@@ -27,7 +27,7 @@ test("SRV-04 | the last accepted Set-Cookie for an identity wins, including dele
   }
 });
 
-test("SRV-04 | concurrently received ordinary batches preserve a complete response order", async ({ fixture }) => {
+test("concurrently received ordinary batches preserve a complete response order", async ({ fixture }) => {
   const paths = await Promise.all([fixture.replyPath(["x=a", "y=a"]), fixture.replyPath(["y=b", "x=b"])]);
   for (let i = 0; i < 8; i++) {
     await fixture.page.evaluate(async (urls) => {
@@ -48,7 +48,7 @@ test("SRV-04 | concurrently received ordinary batches preserve a complete respon
   }
 });
 
-test("SRV-04 | a real store reader observes no missing or intermediate HttpOnly value during downgrades", async ({
+test("a real store reader observes no missing or intermediate HttpOnly value during downgrades", async ({
   fixture,
 }) => {
   await fixture.set(["sid=old; Path=/; HttpOnly"]);
@@ -92,7 +92,7 @@ test("SRV-04 | a real store reader observes no missing or intermediate HttpOnly 
 for (const upstream of ["127.0.0.1", "upstream.test"]) {
   test.describe("upstream " + upstream, () => {
     test.use({ upstreamHost: upstream });
-    test("SRV-05 | Domain and host-only identities match the ordinary HTTPS site", async ({ fixture }) => {
+    test("Domain and host-only identities match the ordinary HTTPS site", async ({ fixture }) => {
       const snapshots = [];
       for (const site of ["https", "jar"] as const) {
         const domain = site === "jar" ? upstream : new URL(fixture.origins.https).hostname;
@@ -139,9 +139,7 @@ for (const upstream of ["127.0.0.1", "upstream.test"]) {
   });
 }
 
-test("SRV-08 | match path boundaries, send longest first and delete just the matching identity", async ({
-  fixture,
-}) => {
+test("match path boundaries, send longest first and delete just the matching identity", async ({ fixture }) => {
   await fixture.set(["sid=root; Path=/", "sid=account; Path=/account"]);
   expect(await requestCookie(fixture.page, "/account")).toBe("sid=account; sid=root");
   expect(await requestCookie(fixture.page, "/account/deeper")).toBe("sid=account; sid=root");
@@ -150,7 +148,7 @@ test("SRV-08 | match path boundaries, send longest first and delete just the mat
   expect(await requestCookie(fixture.page, "/account")).toBe("sid=root");
 });
 
-test("SRV-08 | a hard kill preserves the latest persistent value and cannot resurrect a replaced one", async ({
+test("a hard kill preserves the latest persistent value and cannot resurrect a replaced one", async ({
   fixture,
   restart,
 }) => {
@@ -165,7 +163,7 @@ test("SRV-08 | a hard kill preserves the latest persistent value and cannot resu
   ]);
 });
 
-test("SRV-08 | a stalled store lookup returns 503 and the same request recovers", async ({ fixture }) => {
+test("a stalled store lookup returns 503 and the same request recovers", async ({ fixture }) => {
   await fixture.set(["sid=ok; Path=/"]);
   const fault = await fixture.app.evaluateHandle(({ session }) => {
     const cookies = session.defaultSession.cookies;
@@ -201,7 +199,7 @@ for (const transition of [
   "server delete",
   "document delete",
 ]) {
-  test("SRV-04 | window change events on " + transition, async ({ fixture }) => {
+  test("window change events on " + transition, async ({ fixture }) => {
     await compareNative(fixture, "/", async () => {
       const hidden = transition.includes("downgrade") || transition === "delete HttpOnly";
       await fixture.set(["sid=seed; Path=/" + (hidden ? "; HttpOnly" : "")]);
@@ -281,7 +279,7 @@ for (const transition of [
   });
 }
 
-test("SRV-08 | overwrite and HttpOnly downgrade order on the wire and in document.cookie", async ({ fixture }) => {
+test("overwrite and HttpOnly downgrade order on the wire and in document.cookie", async ({ fixture }) => {
   for (const site of ["localhost", "https", "jar"] as const) {
     await fixture.visit(site);
     const read = async () => [await requestCookie(fixture.page), await fixture.page.evaluate(() => document.cookie)];
@@ -299,7 +297,7 @@ test("SRV-08 | overwrite and HttpOnly downgrade order on the wire and in documen
   }
 });
 
-test("SRV | one response with 60 Set-Cookie fields", async ({ fixture }) => {
+test("the jar stores only the first 50 of 60 Set-Cookie fields in one response", async ({ fixture }) => {
   const pairs = Array.from({ length: 60 }, (_, index) => "field" + index + "=yes");
   for (const site of ["localhost", "https", "jar"] as const) {
     await fixture.visit(site);

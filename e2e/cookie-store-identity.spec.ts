@@ -78,7 +78,7 @@ test("worker CookieStore identity, global descriptor, prototype read and cookiec
 });
 
 for (const source of ["EventTarget.prototype", "document", "child document", "child onchange setter"] as const) {
-  test(`CS-11 | first change listener borrowed from ${source} receives the mutation`, async ({ fixture }) => {
+  test(`first change listener borrowed from ${source} receives the mutation`, async ({ fixture }) => {
     await compareNative(fixture, "/", async () => {
       const result = await fixture.page.evaluate(async (from) => {
         let target: EventTarget = from === "EventTarget.prototype" ? EventTarget.prototype : document;
@@ -112,7 +112,7 @@ for (const source of ["EventTarget.prototype", "document", "child document", "ch
   });
 }
 
-test("SW-06 | borrowed manager methods accept a callable iterable and update the receiver's subscriptions", async ({
+test("borrowed manager methods accept a callable iterable and update the receiver's subscriptions", async ({
   fixture,
 }) => {
   await compareNative(fixture, "/", async (site) => {
@@ -175,7 +175,7 @@ test("SW-06 | borrowed manager methods accept a callable iterable and update the
   });
 });
 
-test("CS-11 | a listener installed through native about:blank starts receiving jar changes after window registration", async ({
+test("a listener installed through native about:blank starts receiving jar changes after window registration", async ({
   fixture,
 }) => {
   await compareNative(

@@ -42,7 +42,7 @@ function certificateHash(profile: string) {
 }
 
 const reported = new Set<string>();
-async function launch(profile: string, upstreamHost: string, taskTimeoutMs: number | undefined) {
+async function launch(profile: string, upstreamHost: string, taskTimeoutMs: number | undefined, soak: boolean) {
   const executablePath: unknown = createRequire(import.meta.url)("electron");
   if (typeof executablePath !== "string") throw new Error("Missing Electron executable");
   const app = await electron.launch({
@@ -51,20 +51,26 @@ async function launch(profile: string, upstreamHost: string, taskTimeoutMs: numb
       join(import.meta.dirname, "app"),
       "--user-data-dir=" + profile,
       "--no-proxy-server",
+      ...(soak ? ["--js-flags=--expose-gc", "--disable-features=SpareRendererForSitePerProcess"] : []),
       "--use-mock-keychain",
       "--password-store=basic",
       "--ignore-certificate-errors-spki-list=" + certificateHash(profile),
     ],
     env: {
       ...process.env,
+      COOKIE_FIXTURE_SOAK: soak ? "1" : "",
       COOKIE_FIXTURE_UPSTREAM_HOST: upstreamHost,
       COOKIE_FIXTURE_TASK_TIMEOUT_MS: taskTimeoutMs?.toString() ?? "",
     },
   });
   // Playwright releases its process lookup on exit. Keep this launch's handle for teardown.
   const child = app.process();
-  async function close() {
+  async function close(checkDiagnostics = true) {
     if (child.exitCode === null && child.signalCode === null) await app.close();
+    if (soak && checkDiagnostics) {
+      const diagnostics: unknown = JSON.parse(readFileSync(join(profile, "soak-diagnostics.json"), "utf8"));
+      expect(diagnostics, "fixture diagnostics through app quit").toEqual({ errors: [], warnings: [] });
+    }
   }
   try {
     const page = await app.firstWindow();
@@ -90,6 +96,7 @@ async function launch(profile: string, upstreamHost: string, taskTimeoutMs: numb
       close,
       page,
       origins,
+      versions,
       storageOrigin,
       async visit(site: Site, path = "/") {
         if (previousSite !== "jar" && previousSite !== site) {
@@ -168,7 +175,7 @@ async function launch(profile: string, upstreamHost: string, taskTimeoutMs: numb
       },
     };
   } catch (error) {
-    await close();
+    await close(false);
     throw error;
   }
 }
@@ -184,17 +191,19 @@ export async function requestCookie(page: Page, path = "/echo") {
 export type Fixture = Awaited<ReturnType<typeof launch>>;
 export const test = base.extend<{
   fixture: Fixture;
+  soak: boolean;
   restart: (mode: "quit" | "kill") => Promise<Fixture>;
   upstreamHost: string;
   taskTimeoutMs: number | undefined;
 }>({
+  soak: [false, { option: true }],
   taskTimeoutMs: [undefined, { option: true }],
   upstreamHost: ["127.0.0.1", { option: true }],
-  fixture: async ({ upstreamHost, taskTimeoutMs }, provide) => {
+  fixture: async ({ upstreamHost, taskTimeoutMs, soak }, provide) => {
     const profile = mkdtempSync(join(tmpdir(), "electron-cookies-"));
     try {
       certificate(profile);
-      const fixture = await launch(profile, upstreamHost, taskTimeoutMs);
+      const fixture = await launch(profile, upstreamHost, taskTimeoutMs, soak);
       try {
         await provide(fixture);
       } finally {
@@ -204,14 +213,14 @@ export const test = base.extend<{
       rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     }
   },
-  restart: async ({ fixture, upstreamHost, taskTimeoutMs }, provide) => {
+  restart: async ({ fixture, upstreamHost, taskTimeoutMs, soak }, provide) => {
     const profile = await fixture.app.evaluate(({ app }) => app.getPath("userData"));
     let second: Fixture | undefined;
     try {
       await provide(async (mode) => {
         if (mode === "quit") await fixture.close();
         else await fixture.kill();
-        second = await launch(profile, upstreamHost, taskTimeoutMs);
+        second = await launch(profile, upstreamHost, taskTimeoutMs, soak);
         return second;
       });
     } finally {

@@ -5,6 +5,7 @@ declare const self: ServiceWorkerGlobalScope;
 export type WorkerCommand = { record?: boolean } & (
   | {
       kind:
+        | "all"
         | "startup"
         | "events"
         | "append"
@@ -16,14 +17,15 @@ export type WorkerCommand = { record?: boolean } & (
         | "property-events";
     }
   | { kind: "subscriptions" | "subscribe" | "unsubscribe"; name?: string; entries?: CookieStoreGetOptions[] }
+  | { kind: "delete"; name: string; path: string }
   | { kind: "get"; name: string }
-  | { kind: "set"; name: string; value: string }
+  | { kind: "set"; name: string; value: string; path?: string }
   | { kind: "read-url"; method: "get" | "getAll"; url: string }
   | { kind: "write-url"; method: "set" | "delete"; name: string; path?: string; url: string }
   | { kind: "fetch"; url: string; credentials: RequestCredentials }
 );
 
-export type ObservedCookie = CookieListItem & { domain?: string | null; expires?: number | null };
+export type ObservedCookie = CookieListItem & { path?: string; domain?: string | null; expires?: number | null };
 
 export interface WorkerChange {
   changed: ObservedCookie[];
@@ -35,6 +37,10 @@ export interface WorkerChange {
 }
 
 const version = new URL(self.location.href).searchParams.get("version") ?? "A";
+if (version.startsWith("soak-")) {
+  self.addEventListener("unhandledrejection", (event) => console.error("Unhandled worker rejection", event.reason));
+  self.addEventListener("error", (event) => console.error("Uncaught worker error", event.message));
+}
 const boot = crypto.randomUUID();
 // Capture and use the API during script evaluation, before install, activate or a message.
 const startup = self.cookieStore.getAll("visibility").then(
@@ -46,6 +52,7 @@ const events: WorkerChange[] = [];
 const propertyEvents: CookieListItem["name"][] = [];
 // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Exercise the global event-handler attribute.
 self.oncookiechange = (event) => {
+  if (version.startsWith("soak-")) return;
   propertyEvents.push(...event.changed.map((cookie) => cookie.name), ...event.deleted.map((cookie) => cookie.name));
 };
 let held: ExtendableCookieChangeEvent | undefined;
@@ -70,7 +77,7 @@ self.addEventListener("cookiechange", (event) => {
     instance: event instanceof ExtendableCookieChangeEvent,
     trusted: event.isTrusted,
   };
-  events.push(change);
+  if (!version.startsWith("soak-")) events.push(change);
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel is origin-scoped.
   channel.postMessage(change);
 });
@@ -117,10 +124,16 @@ async function run(command: WorkerCommand) {
       const options = { name: command.name, value: "written", path: command.path, url: command.url };
       return self.cookieStore[command.method](options);
     }
+    case "all":
+      return self.cookieStore.getAll();
+    case "delete":
+      return self.cookieStore.delete({ name: command.name, path: command.path });
     case "get":
       return self.cookieStore.get(command.name);
     case "set":
-      return self.cookieStore.set(command.name, command.value);
+      return command.path === undefined
+        ? self.cookieStore.set(command.name, command.value)
+        : self.cookieStore.set({ name: command.name, value: command.value, path: command.path });
     case "fetch": {
       const response = await fetch(command.url, { credentials: command.credentials });
       return { status: response.status, body: await response.text() };

@@ -1,0 +1,69 @@
+name: Cookie soak
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Load duration (for example 90s, 30m or 1h)
+        default: 30m
+        type: string
+      seed:
+        description: Optional seed to replay
+        type: string
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    timeout-minutes: 90
+    env:
+      SOAK_DURATION: ${{ inputs.duration || '30m' }}
+      SOAK_SEED: ${{ inputs.seed }}
+      SOAK_REPORT: dist/e2e/soak-summary.json
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: pnpm install --frozen-lockfile
+      - name: Install Linux display and Electron libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth openssl libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1
+      - name: Add Git for Windows OpenSSL if needed
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command openssl -ErrorAction SilentlyContinue)) {
+            $gitBin = Split-Path (Get-Command git).Source
+            (Get-Item "$gitBin/../usr/bin/openssl.exe").DirectoryName >> $env:GITHUB_PATH
+          }
+      - run: openssl version
+      - run: pnpm exec install-electron
+      - name: Configure the Chromium sandbox helper
+        if: runner.os == 'Linux'
+        run: |
+          helper=node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root "$helper"
+          sudo chmod 4755 "$helper"
+      - run: xvfb-run -a pnpm test:soak
+        if: runner.os == 'Linux'
+      - run: pnpm test:soak
+        if: runner.os != 'Linux'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-results-${{ matrix.os }}
+          path: |
+            dist/e2e/soak-summary.json
+            dist/e2e/soak-results
+          if-no-files-found: warn

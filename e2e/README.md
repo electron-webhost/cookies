@@ -47,3 +47,42 @@ The HTTPS ordinary domain supplies the reference for domain cookies, since local
 | `cookie-store-identity.spec.ts`    | Native CookieStore identity in windows and workers, event trust, listeners borrowed from other realms.                                                                                                                   |
 | `service-worker.spec.ts`           | Script-URL reads, URL resolution, subscriptions and cookiechange contents against a native worker.                                                                                                                       |
 | `service-worker-lifecycle.spec.ts` | Wake after stop and restart, hard kills, re-registration, updates, waitUntil keepalive across a real idle-termination window (slow, about 90 s) and timeouts, notification ordering, lost unregister holders.            |
+
+## Soak test
+
+Run `pnpm test:soak` on a graphical host, or `xvfb-run -a pnpm test:soak` on headless Linux. It uses the same fixture build and one fresh Electron profile for the whole run. A separate Playwright config discovers only `soak/`. GitHub Actions runs it weekly and on manual dispatch across Linux, macOS and Windows, with a default load duration of 30 minutes.
+
+| Control         | Meaning                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `SOAK_DURATION` | Load duration after warm-up, default `10m`. Examples include `90s`, `10m` and `1h`.                          |
+| `SOAK_SEED`     | Any seed string. An empty or omitted value generates a seed and prints it before launch.                     |
+| `SOAK_REPORT`   | Optional destination for a copy of the JSON summary. The Playwright result always gets a summary attachment. |
+
+For example, to reproduce a two-minute run:
+
+```sh
+SOAK_SEED=nightly-42 SOAK_DURATION=2m SOAK_REPORT=dist/e2e/soak-summary.json pnpm test:soak
+```
+
+One local Mulberry32 generator chooses every operation and its arguments. The test runs one warm-up operation of each kind, then four operations per requested second (rounded up). It paces the load and completes every planned operation on slower hosts. The same seed and duration replay the same input sequence. Chromium schedules concurrent writes, notifications and process lifecycles independently. The summary records the runtime versions, seed, operation counts, heap samples, operation index and last 32 inputs. Failures include the phase and Playwright assertion diff. The Playwright JSON report is in `dist/e2e/soak-results/results.json`.
+
+Three windows include a permanent observer and two peers with same-origin child frames. Two service workers run the fixture script with distinct registration scopes. Sixteen cookie names collide across three paths and host-only/domain identities. Each draw uses the following weights out of 100.
+
+| Operations                                                                                     | Weights in the same order                           |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Server Set-Cookie, forced HttpOnly downgrade, Clear-Site-Data                                  | 20, 4, 1                                            |
+| Document write, document read                                                                  | 13, 7                                               |
+| Window Cookie Store, worker Cookie Store                                                       | 14, 14 (set, delete, get and getAll equally likely) |
+| Toggle one worker subscription, stop and wake a worker                                         | 5, 3                                                |
+| Reload a peer, close and reopen a peer, replace a child frame                                  | 4, 3, 5                                             |
+| Credentials-omit echo, paired server responses and a concurrent document write to one identity | 4, 3                                                |
+
+Server fields vary Path, Domain, HttpOnly and session, persistent or expired lifetime. Every twelve operations, and before changing subscription eligibility, both workers must receive a unique root cookie through a permanent subscription. A stable observer collects actual worker events across restarts. For each scope the test compares the ordered events through that fence with the independent `session.cookies` change stream, filtering by subscription, path, HttpOnly and Chromium change cause. Missing, duplicate, reordered or invented changes fail the comparison. Subscription calls contain three entries during setup and one during load. The small jar and intervals between fences keep the workload below the delivery queue limit.
+
+At each load checkpoint the test also checks:
+
+- Every live document's `document.cookie` and `cookieStore.getAll()`, and each worker's script-URL read, against Chromium's URL-filtered store, including field values and HttpOnly exclusion. The real HTTP upstream echoes the ordered Cookie header at all three paths and an empty header for omit requests.
+- The fixture logger, main-process exceptions and rejections, renderer page errors and crashes, preload failures and worker errors. The warning allow-list is empty. Any future exception must match a specific documented warning and include a comment explaining which deliberate operation produces it.
+- Main IPC listener counts and handler names against the warm baseline. A fixture-only Node inspector reads the actual frame registration map and compares its size with the live listening documents. Persisted wake records must exactly match current subscriptions, obey the 128-scope and 256-record-per-scope caps, and disappear on wrapped unregister. A final sample after both peers close checks that their registrations are released before another write.
+- Electron's external worker request counts and the worker scheduler's live Node timers must drain to zero. The number of renderer processes in Electron's app metrics must equal the number of distinct Chromium process IDs hosting live frames and workers, accounting for process sharing.
+- Main V8 used heap after forced collection by the inspector. The baseline is taken after warm-up. Three consecutive post-GC samples above baseline plus the larger of 25% or 16 MiB fail the run. This sustained-growth rule tolerates isolated high samples. The fixture drains its request and event journals between checkpoints so the measurement excludes accumulating test history.

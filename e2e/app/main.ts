@@ -18,6 +18,7 @@ import {
   type CookieIpcOptions,
 } from "../../src/main.ts";
 import { OMIT_COOKIES_HEADER } from "../../src/shared.ts";
+import { soakMonitor } from "./soak-monitor.ts";
 import { workerControls } from "./worker-controls.ts";
 
 const scheme = process.env.COOKIE_FIXTURE_SCHEME ?? "fixture";
@@ -246,9 +247,14 @@ async function start() {
   const https = createHttpsServer(tlsOptions, serve);
   const [port, tlsPort] = await Promise.all([listen(http), listen(https)]);
   const upstream = "http://127.0.0.1:" + port;
+  const soak = process.env.COOKIE_FIXTURE_SOAK === "1" ? soakMonitor(ses) : undefined;
   const log = {
     debug() {},
-    warn: (data: unknown, message: string) => process.stderr.write(message + " " + JSON.stringify(data) + "\n"),
+    warn(data: unknown, message: string) {
+      const line = message + " " + JSON.stringify(data);
+      soak?.warnings.push(line);
+      process.stderr.write(line + "\n");
+    },
   };
   const jar = createCookieJar({
     secureScheme: privileges.secure,
@@ -338,7 +344,7 @@ async function start() {
   ses.registerPreloadScript({ type: "service-worker", filePath: preload });
   const startedPreloads = new Set<string>();
   ipcMain.on("fixture:origin", (event) => {
-    if (event.senderFrame) startedPreloads.add(event.senderFrame.frameToken);
+    if (!soak && event.senderFrame) startedPreloads.add(event.senderFrame.frameToken);
     event.returnValue = origin;
   });
   const preloadErrors: string[] = [];
@@ -363,6 +369,12 @@ async function start() {
   const pushes: number[] = [];
   ipcMain.on("fixture:push-observed", (event) => pushes.push(event.sender.id));
   globalThis.cookieFixture = {
+    soak,
+    clearObservations() {
+      for (const map of [replies, received, markers, wire, initiators]) map.clear();
+      pushes.length = 0;
+      workers.controls.wakeAttempts.length = 0;
+    },
     workers: workers.controls,
     // Chromium requires HTTP/2 or later for a streaming upload. Reuse the exact HTTP/1 fixture routes.
     async openHttp2Origin() {
@@ -419,6 +431,17 @@ async function start() {
       return id;
     },
   };
+  if (soak) {
+    app.once("quit", () =>
+      writeFileSync(
+        join(tls, "soak-diagnostics.json"),
+        JSON.stringify({
+          errors: [...soak.errors, ...preloadErrors],
+          warnings: soak.warnings,
+        }),
+      ),
+    );
+  }
   app.once("will-quit", (event) => {
     event.preventDefault();
     void Promise.all([manager.quitAll(), flushForQuit(ses.cookies, log)]).finally(() => app.quit());
@@ -428,6 +451,8 @@ async function start() {
 
 declare global {
   var cookieFixture: {
+    soak?: ReturnType<typeof soakMonitor>;
+    clearObservations(): void;
     workers: ReturnType<typeof workerControls>["controls"];
     openWindow(url: string): Promise<void>;
     openHttp2Origin(): Promise<string>;

@@ -207,6 +207,8 @@ pnpm test:e2e
 
 `pnpm check` runs lint, formatting checks, type checking, unit tests and the tarball consumer smoke test. Run the smoke test separately with `pnpm test:pack`. It builds and packs the package, installs it in a temporary ESM project, imports the shared entry in Node and type-checks all three entry points.
 
+Run the opt-in, seeded endurance test with `pnpm test:soak` (10 minutes by default). Its controls and replay instructions are in the [Soak test section](e2e/README.md#soak-test).
+
 The Playwright suite needs the Electron 45 binary, `openssl` on PATH, a display and loopback ports. Use `pnpm exec install-electron` to fetch the binary explicitly and `xvfb-run -a pnpm test:e2e` on headless Linux. The fixture records Electron and Chromium versions and compares the custom scheme with native HTTP(S). [E2E fixture and coverage](https://github.com/electron-webhost/cookies/blob/main/e2e/README.md)
 
 ### Publishing

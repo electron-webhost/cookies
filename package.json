@@ -1,46 +1,95 @@
 {
-  "name": "@repo/electron-cookies",
-  "private": true,
+  "name": "@electron-webhost/cookies",
+  "version": "0.1.0",
+  "description": "Share Electron session cookies between a custom protocol, document.cookie and the Cookie Store API.",
+  "keywords": [
+    "cookie-store",
+    "cookies",
+    "custom-protocol",
+    "electron",
+    "service-worker"
+  ],
+  "homepage": "https://github.com/electron-webhost/cookies#readme",
+  "bugs": {
+    "url": "https://github.com/electron-webhost/cookies/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/electron-webhost/cookies.git"
+  },
   "files": [
     "dist",
     "!dist/e2e",
-    "src",
-    "!src/**/*.test.ts",
-    "!src/testing"
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "docs"
   ],
   "type": "module",
   "exports": {
     "./main": {
-      "@repo/source": "./src/main.ts",
       "types": "./dist/main.d.ts",
       "default": "./dist/main.js"
     },
     "./preload": {
-      "@repo/source": "./src/preload/index.ts",
       "types": "./dist/preload/index.d.ts",
       "default": "./dist/preload/index.js"
     },
     "./shared": {
-      "@repo/source": "./src/shared.ts",
       "types": "./dist/shared.d.ts",
       "default": "./dist/shared.js"
-    }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "build:e2e": "tsc -p tsconfig.e2e.json && rolldown e2e/app/preload.ts --format cjs --external electron --file dist/e2e/fixture/e2e/app/preload.cjs",
+    "check": "pnpm lint && pnpm fmt:check && pnpm typecheck && pnpm test && pnpm test:pack",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "prepack": "pnpm run build",
+    "test": "vitest run",
     "test:e2e": "pnpm build && pnpm build:e2e && playwright test",
+    "test:pack": "node scripts/pack-smoke.ts",
     "typecheck": "tsc"
   },
   "devDependencies": {
     "@babel/parser": "^7.29.11",
     "@babel/types": "^7.29.11",
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
     "@playwright/test": "^1.64.1",
+    "@types/node": "^24.19.2",
     "electron": "45.0.0",
     "jsdom": "^30.1.3",
-    "rolldown": "1.2.15"
+    "lefthook": "^2.2.2",
+    "oxfmt": "^0.74.0",
+    "oxlint": "^1.89.0",
+    "oxlint-tsgolint": "^7.0.2004",
+    "rolldown": "1.2.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
   },
   "peerDependencies": {
     "electron": "^45.0.0"
-  }
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.14.0",
+      "onFail": "error"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "^24.15.0 || >=26.0.0",
+      "onFail": "error"
+    }
+  },
+  "packageManager": "pnpm@12.14.0"
 }

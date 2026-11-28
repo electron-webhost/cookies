@@ -1,6 +1,6 @@
 {
   "name": "@electron-webhost/cookies",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Share Electron session cookies between a custom protocol, document.cookie and the Cookie Store API.",
   "keywords": [
     "cookie-store",

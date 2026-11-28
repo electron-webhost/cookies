@@ -252,8 +252,6 @@ pnpm test:e2e
 
 ### Publishing
 
-1. Publish the first version manually from a clean checkout with `pnpm publish --access public`, using an npm account with publish access to the `@electron-webhost` scope.
-2. When ready to publish the next release, configure a GitHub Actions trusted publisher in the package settings on `npmjs.com`: use owner `electron-webhost`, repository `cookies`, and workflow filename `release.yml`, leave the environment blank, and allow direct publishing with `npm publish`.
-3. Update the version and changelog, then push a matching `v<version>` tag.
+Releases are published from GitHub Actions with npm trusted publishing (OIDC) and provenance; no npm token is stored in the repository. The trusted publisher on `npmjs.com` is owner `electron-webhost`, repository `cookies`, workflow `release.yml`, with no environment.
 
-A new trusted publisher must complete its first publish within two days of setup. The release workflow checks the version, runs the package checks, and publishes the tarball to npm with OIDC and provenance. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+To release, update the version and changelog on `main`, then push a matching `v<version>` tag. The release workflow checks that the tag matches `package.json`, skips publishing when that version is already on npm, runs the package checks, and publishes the tarball. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).

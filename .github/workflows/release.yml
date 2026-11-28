@@ -18,9 +18,31 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm pack --pack-destination "$RUNNER_TEMP"
+      - name: Check whether the version is already published
+        id: published
+        run: |
+          spec="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          if npm view "$spec" version > /dev/null 2>&1; then
+            echo "$spec is already on npm; skipping publish."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Ensure npm supports trusted publishing
+        if: steps.published.outputs.exists == 'false'
+        run: |
+          # Trusted publishing (OIDC) needs npm 11.5.1 or later.
+          if ! node -e "const [a, b, c] = process.argv[1].split('.').map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)" "$(npm --version)"; then
+            npm install --global npm@11
+          fi
+          npm --version
+      - if: steps.published.outputs.exists == 'false'
+        run: pnpm install --frozen-lockfile
+      - if: steps.published.outputs.exists == 'false'
+        run: pnpm check
+      - if: steps.published.outputs.exists == 'false'
+        run: pnpm pack --pack-destination "$RUNNER_TEMP"
       - name: Publish the tarball with provenance
+        if: steps.published.outputs.exists == 'false'
         working-directory: ${{ runner.temp }}
         run: npm publish ./electron-webhost-cookies-*.tgz --access public --provenance

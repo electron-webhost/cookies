@@ -48,8 +48,8 @@ export function soakMonitor(session: Session) {
   const changes: { cookie: Cookie; cause: string }[] = [];
   const timers = new Set<number>();
   let scheduled = 0;
-  // Attribute only timers allocated by the package's worker scheduler. The
-  // fixture HTTP servers, Electron and Playwright have unrelated idle timers.
+  // Count Timeout resources with the worker IPC adapter on the allocation stack,
+  // including its frame-owner sweep. Other fixture timers do not measure worker cleanup.
   createHook({
     init(id, type) {
       if (type === "Timeout" && new Error().stack?.includes("/main/sw/electron.js:")) {

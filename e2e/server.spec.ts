@@ -121,7 +121,7 @@ for (const upstream of ["127.0.0.1", "upstream.test"]) {
               new Promise<void>((resolve, reject) => {
                 const socket = new WebSocket(ws);
                 socket.addEventListener("open", () => resolve(), { once: true });
-                socket.addEventListener("error", () => reject(new Error("HMR WebSocket handshake failed")), {
+                socket.addEventListener("error", () => reject(new Error("Loopback WebSocket handshake failed")), {
                   once: true,
                 });
               }),
@@ -302,7 +302,6 @@ test("the jar stores only the first 50 of 60 Set-Cookie fields in one response",
   for (const site of ["localhost", "https", "jar"] as const) {
     await fixture.visit(site);
     await fixture.set(pairs.map((pair) => pair + "; Path=/"));
-    // The jar bounds concurrent Electron calls, including retries and isolated validation of rejected downgrades.
     const expected = site === "jar" ? pairs.slice(0, 50) : pairs;
     const sent = (await requestCookie(fixture.page)).split("; ");
     expect(sent, site).toHaveLength(expected.length);

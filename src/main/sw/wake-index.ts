@@ -36,7 +36,7 @@ function sameSubscription(scope: string, left: Subscription, right: Subscription
   return left.name === right.name && (left.url ?? scope) === (right.url ?? scope);
 }
 
-/** Subscriptions passed by the adapter have already been resolved to absolute URLs. */
+/** Explicit subscription URLs are absolute. An omitted URL matches the registration scope. */
 export class WakeIndex {
   readonly #storage: WakeStorage;
   readonly #scheduler: Scheduler;

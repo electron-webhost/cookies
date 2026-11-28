@@ -99,7 +99,7 @@ export function workerChecks(f: Fixture, subscriptions: Set<string>[]) {
     for (const [i, scope] of scopes.entries()) {
       const expected = changes.flatMap(({ cookie, cause }) => {
         if (cookie.httpOnly || !subscriptions[i].has(cookie.name) || !scope.startsWith(cookie.path ?? "/")) return [];
-        // Chromium suppresses the intermediate overwrite removal and identical rewrites.
+        // Cookie Store events omit intermediate overwrite removals and identical rewrites from the native change stream.
         if (cause === "overwrite" || cause === "inserted-no-change-overwrite") return [];
         const inserted = cause === "inserted" || cause === "inserted-no-value-change-overwrite";
         const item = [cookie.name, cookie.path, cookie.hostOnly ? null : publicHost, inserted ? cookie.value : null];

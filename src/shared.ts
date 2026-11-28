@@ -1,7 +1,6 @@
 /** Presence on an application protocol request suppresses cookie lookup and storage. */
 export const OMIT_COOKIES_HEADER = "x-electron-cookies-omit";
 
-/** Names shared by the main process and its sandboxed preloads. */
 export function cookieIpcChannels(prefix: string) {
   return {
     get: prefix + ":cookie:get",

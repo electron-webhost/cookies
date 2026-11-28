@@ -59,7 +59,7 @@ export interface WorkerPort<Item extends CookieItem> {
   readonly versionId: number;
   readonly scope: string;
   startTask(): { end(): void };
-  /** Worker checks active identity and native subscriptions, then reports started, nack or ack. */
+  /** The worker reports started before dispatch and ack after its lifetime ends. A pre-dispatch failure can nack. */
   send(event: ChangeItems<Item> & { eventId: string }): void;
   finish(eventId: string): void;
 }

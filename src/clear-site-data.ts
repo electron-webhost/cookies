@@ -4,6 +4,7 @@ const cookieDirective = /^[ \t]*"(?:cookies|\*)"[ \t]*$/;
 
 // URLRequestHttpJob enumerates HTTP field values to decide whether to suppress
 // Set-Cookie. Commas inside quotes do not delimit values here.
+// https://github.com/chromium/chromium/blob/156.0.8078.48/net/url_request/url_request_http_job.cc#L997-L1003
 function suppressesSetCookie(header: string): boolean {
   let start = 0;
   let quoted = false;
@@ -22,6 +23,7 @@ function suppressesSetCookie(header: string): boolean {
 export function responseCookiePolicy(header: string, secureScheme: boolean) {
   // ClearSiteDataHandler independently rejects non-ASCII fields and splits on
   // every comma. A malformed list can therefore clear old cookies and accept new ones.
+  // https://github.com/chromium/chromium/blob/156.0.8078.48/content/browser/browsing_data/clear_site_data_handler.cc#L203-L234
   const clear =
     secureScheme && !/\P{ASCII}/u.test(header) && header.split(",").some((value) => cookieDirective.test(value));
   return { clear, suppressSetCookie: suppressesSetCookie(header) };
@@ -33,8 +35,8 @@ export async function clearJarCookies(
   storageHost: string,
   deadline: AbortSignal,
 ) {
-  // A domain query includes every path and HttpOnly cookie. It can also return parent
-  // domain cookies. Expire exact identities to preserve other hosts in this session.
+  // Query across paths, including HttpOnly cookies. Only the storage host's exact
+  // host-only and domain identities belong to this jar.
   const cookies = await abandonOn(store.get({ domain: storageHost }), deadline);
   deadline.throwIfAborted();
   const deletions = cookies

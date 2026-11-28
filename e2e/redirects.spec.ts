@@ -83,7 +83,7 @@ for (const [target, allowMarker] of [
       const results = [];
       for (const site of ["localhost", "jar"] as const) {
         // Seed both destinations so sending a cookie to either hop is observable. Seed the remote
-        // site after visiting the tested one: leaving a native site clears its data.
+        // site after switching sites because fixture.visit clears the previous native site's cookies.
         await fixture.visit(site);
         await fixture.set(["local=seed; Path=/"]);
         await fixture.app.evaluate(

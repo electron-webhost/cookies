@@ -141,7 +141,6 @@ describe("createCookieJar", () => {
 
     await jar.storeResponseCookies(response("sid=new; Path=/"), req("/"));
     expect(await jar.cookieHeader(req("/"))).toBe("sid=new");
-    // What a relaunch after a hard kill would load: no persistent sid any more.
     expect(store.disk).toEqual([]);
   });
 
@@ -176,7 +175,7 @@ describe("createCookieJar", () => {
   });
 });
 
-/** A store call in flight when the network service dies: it never settles. */
+/** Model a store call left pending by a network-service crash. */
 const never = () => new Promise<never>(() => {});
 
 describe("createCookieJar with a store that stops answering", () => {
@@ -202,7 +201,6 @@ describe("createCookieJar with a store that stops answering", () => {
     await lookup;
     expect(outcome).toBeInstanceOf(CookieStoreTimeoutError);
     expect(outcome).toMatchObject({ timeoutMs: STORE_TIMEOUT_MS });
-    // The fault is gone: the next lookup answers, and nothing is left on the clock.
     expect(await jar.cookieHeader(req("/"))).toBe("sid=1");
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -237,7 +235,6 @@ describe("createCookieJar with a store that stops answering", () => {
     expect(store.flushStore).not.toHaveBeenCalled();
     expect(log.warn).toHaveBeenCalledWith({ timeoutMs: STORE_TIMEOUT_MS }, expect.stringContaining("timed out"));
     expect(JSON.stringify(log.warn.mock.calls)).not.toContain("a=1");
-    // The fault is gone: the next response's cookies are stored and flushed.
     await jar.storeResponseCookies(response("c=3; Path=/"), req("/"));
     expect(await jar.cookieHeader(req("/"))).toBe("b=2; c=3");
     expect(store.flushStore).toHaveBeenCalledTimes(1);

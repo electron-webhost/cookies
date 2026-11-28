@@ -2,7 +2,7 @@ import type { CookiePush, CookieReply, WindowCookie } from "../shared.ts";
 
 export type { CookiePush, CookieReply, WindowCookie } from "../shared.ts";
 
-/** One snapshot per document, retained in the isolated world for nested srcdoc frames. */
+/** The isolated window retains the creation URL for nested srcdoc frames. */
 export type CookieInstallation =
   | { cookieApi: true; fetch: boolean; creationUrl: string }
   | { cookieApi: false; fetch: boolean; creationUrl: null };

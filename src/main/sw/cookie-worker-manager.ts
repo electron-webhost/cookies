@@ -15,7 +15,9 @@ import { WakeIndex } from "./wake-index.ts";
 export type * from "./contracts.ts";
 
 const RETRY_MS = [100, 400, 1_600];
-const WAKE_TIMEOUT_MS = 60_000; // Chromium's startup timeout for an installed service worker.
+// Match Chromium's startup timeout for an installed service worker.
+// https://github.com/chromium/chromium/blob/156.0.8078.48/content/browser/service_worker/service_worker_version.cc#L84-L85
+const WAKE_TIMEOUT_MS = 60_000;
 const TASK_TIMEOUT_MS = 5 * 60_000;
 const MAX_QUEUED_CHANGES = 128;
 

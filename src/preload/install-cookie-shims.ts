@@ -72,7 +72,7 @@ export function installCookieShims(bridge: CookieShimBridge | WorkerStoreBridge)
   const nonAscii = /[^\u0020-\u007e]/;
   const malformed = "Cookie was malformed and could not be stored, due to problem(s) while parsing.";
 
-  // Only the registered singleton can use its lookup, even if page code copies the hook.
+  // A copied lookup still requires its original Document or CookieStore as the receiver.
   const receiverMethodsKey = Symbol.for("@repo/electron-cookies/receiver-methods");
   function registerReceiver(owner: object, methods: object) {
     defineProperty(owner, receiverMethodsKey, {
@@ -211,7 +211,7 @@ export function installCookieShims(bridge: CookieShimBridge | WorkerStoreBridge)
     let readUrl = creationUrl;
     if (url !== undefined) {
       try {
-        // Blink strips the resolved input fragment, then compares to the original cookie URL verbatim.
+        // Strip the input fragment before the window equality check or the worker script-prefix check.
         readUrl = withoutFragment(new NativeURL(url, creationHref));
       } catch {
         throw binding.invalid(

@@ -92,10 +92,8 @@ export async function writeCookie(
 }
 
 /**
- * How long one request waits for the store: for its cookie lookup, and again for all the writes and
- * the flush of its response. A call that is in flight when the network service dies never settles
- * (measured on Electron 45, macOS: neither resolved nor rejected); calls made afterwards wait for
- * the restarted service, about 60 ms, and normal ones take well under a millisecond.
+ * A network-service restart can leave a store call pending. The request lookup and
+ * the response batch (including its flush) each get a separate deadline.
  */
 export const STORE_TIMEOUT_MS = 5_000;
 
@@ -137,12 +135,10 @@ export function storeDeadline(timeoutMs: number, startedAt?: number): { signal: 
   return { signal: controller.signal, clear: () => clearTimeout(timer) };
 }
 
-/** How long quitting waits for the cookie store to reach the disk. */
 export const QUIT_FLUSH_TIMEOUT_MS = 2_000;
 
 /**
- * `flushStore()` for quitting, bounded: a store that never answers must not keep the app from
- * quitting. Resolves when the flush settles or after `timeoutMs`, whichever comes first; never rejects.
+ * A pending flush must not hold up quit indefinitely. Log a rejected flush or an expired wait.
  */
 export async function flushForQuit(
   store: Pick<CookieStore, "flushStore">,

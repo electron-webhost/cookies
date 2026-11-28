@@ -1,9 +1,10 @@
 /// <reference lib="es2024.string" />
-/** Longer attribute values are ignored (RFC 6265bis 5.6, step 7). */
+/** Ignore oversized attribute values after trimming SP and HTAB.
+ * https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis-22#section-5.6
+ */
 export const MAX_ATTRIBUTE_VALUE_BYTES = 1024;
 /** `Expires` and `Max-Age` are capped at 400 days (RFC 6265bis 5.6.1, 5.6.2). */
 export const MAX_AGE_S = 400 * 24 * 60 * 60;
-/** `sameSite` as Electron's cookie store spells it. */
 export type SameSite = "unspecified" | "no_restriction" | "lax" | "strict";
 
 export interface JarCookie {
@@ -44,7 +45,8 @@ function parseMaxAge(raw: string): number | undefined {
   const prefix = /^[+-]?\d+/.exec(raw)?.[0];
   if (!prefix) return undefined;
   if (prefix.length !== raw.length) {
-    // Chromium also uses StringToInt64's best-effort result if it reached either limit.
+    // Chromium accepts a partial conversion at either int64 limit.
+    // https://github.com/chromium/chromium/blob/156.0.8078.48/net/cookies/canonical_cookie.cc#L203-L230
     const value = BigInt(prefix);
     if (value > -(1n << 63n) && value < (1n << 63n) - 1n) return undefined;
   }
@@ -165,7 +167,7 @@ export function parseHttpDate(value: string | null): number | undefined {
   return Number.isFinite(timestamp) ? timestamp : undefined;
 }
 
-/** An `Expires` value as milliseconds since the epoch, per RFC 6265bis 5.1.1; undefined if invalid. */
+/** Epoch milliseconds, -Infinity for a valid date before 1601, or undefined for an unparseable date. */
 export function parseCookieDate(value: string): number | undefined {
   let time: [number, number, number] | undefined;
   let day: number | undefined;
@@ -193,7 +195,7 @@ export function parseCookieDate(value: string): number | undefined {
   const date = new Date(0);
   date.setUTCFullYear(year, month, day);
   date.setUTCHours(hour, minute, second);
-  // Feb 30 and the like roll over in Date.UTC: the date does not exist.
+  // setUTCFullYear normalizes impossible dates such as February 30 into the following month.
   if (date.getUTCDate() !== day) return undefined;
   return year < 1601 ? -Infinity : date.getTime();
 }

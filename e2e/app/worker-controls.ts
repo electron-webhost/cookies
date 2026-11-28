@@ -71,7 +71,7 @@ export function workerControls(session: Session, profile: string) {
         on: ipcMain.on.bind(ipcMain),
         handle(channel, listener) {
           ipcMain.handle(channel, async (event, ...args) => {
-            // A successful native window subscribe has returned, but main has not received completion.
+            // Pause after a successful native window operation, before the manager handles its completion.
             if (channel === channels.complete && args[2] === true) await cross("native-complete");
             const result: unknown = await listener(event, ...args);
             if (channel === channels.acquire && args[2]?.kind === "unregister") await cross("unregister-granted");

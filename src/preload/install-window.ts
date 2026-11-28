@@ -47,7 +47,7 @@ export function installWindowCookiePreload({
       try {
         ipcRenderer.sendSync(channels.set, creationUrl, text);
       } catch {
-        // document.cookie setters have no error return.
+        // A failed synchronous IPC write is silent to the document.cookie caller.
       }
     },
     getAll: (_url, name) => ipcRenderer.invoke(channels.getAll, creationUrl, name),

@@ -188,7 +188,7 @@ export function createCookieJar<S extends { cookies: CookieStore }>(options: Coo
       group.push({ details, result: outcomes[index] });
       groups.set(key, group);
     }
-    // Later accepted writes (including deletions) supersede earlier rejected writes of the same identity.
+    // A later stored or indeterminate write blocks retries of earlier writes to the same identity.
     const changed = await Promise.all(
       Array.from(groups, async ([key, group]) => {
         let superseded = false;

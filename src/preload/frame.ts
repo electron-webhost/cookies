@@ -25,7 +25,7 @@ export function prepareCookieFrame(appOrigin: string, frame: IsolatedWindow, isM
       try {
         return frame.parent[creationUrlKey];
       } catch {
-        // A navigating parent may no longer be accessible through its WindowProxy.
+        // Navigation can make the parent WindowProxy inaccessible.
         return null;
       }
     },
@@ -34,7 +34,7 @@ export function prepareCookieFrame(appOrigin: string, frame: IsolatedWindow, isM
   return installation;
 }
 
-/** Call at preload entry and retain the returned snapshot on this isolated window. */
+/** Select APIs using the effective origin and the creation URL captured at preload entry. */
 export function selectCookieInstallation(appOrigin: string, frame: CookieFrame): CookieInstallation {
   // Electron supplies the effective origin, including sandbox and inherited origins.
   if (frame.origin === "null" || frame.origin !== appOrigin) {
@@ -49,7 +49,7 @@ export function selectCookieInstallation(appOrigin: string, frame: CookieFrame):
     if (inherited) {
       return { cookieApi: true, fetch: true, creationUrl: inherited };
     }
-    // about:blank does not run a preload. Keep its unsupported inheritance explicit.
+    // A same-origin srcdoc can still mark fetches without an inherited cookie URL.
     return { cookieApi: false, fetch: isSrcdoc, creationUrl: null };
   }
   return { cookieApi: true, fetch: true, creationUrl: frame.href };

@@ -24,7 +24,7 @@ export function installSubscriptionShims(bridge: SubscriptionBridge): void {
   const registrations = new WeakMap<CookieStoreManager, ServiceWorkerRegistration>();
   const remember = registrations.set.bind(registrations);
   const lookup = registrations.get.bind(registrations);
-  const lookupKey = Symbol.for("@repo/electron-cookies/lookup-registration");
+  const lookupKey = Symbol.for("@electron-webhost/cookies/lookup-registration");
   const registration = Registration.prototype;
   const cookies = getOwnPropertyDescriptor(registration, "cookies")!;
   const scope = getOwnPropertyDescriptor(registration, "scope")!.get!;

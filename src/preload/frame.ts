@@ -1,7 +1,7 @@
 import type { CookieFrame, CookieInstallation } from "./types.ts";
 
 // Each preload has its own module instance. Same-origin frames share the symbol registry.
-const creationUrlKey = Symbol.for("@repo/electron-cookies/preload/creation-url");
+const creationUrlKey = Symbol.for("@electron-webhost/cookies/preload/creation-url");
 
 interface IsolatedWindow {
   origin: string;

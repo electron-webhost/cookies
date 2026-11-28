@@ -73,7 +73,7 @@ export function installCookieShims(bridge: CookieShimBridge | WorkerStoreBridge)
   const malformed = "Cookie was malformed and could not be stored, due to problem(s) while parsing.";
 
   // A copied lookup still requires its original Document or CookieStore as the receiver.
-  const receiverMethodsKey = Symbol.for("@repo/electron-cookies/receiver-methods");
+  const receiverMethodsKey = Symbol.for("@electron-webhost/cookies/receiver-methods");
   function registerReceiver(owner: object, methods: object) {
     defineProperty(owner, receiverMethodsKey, {
       value: (receiver: unknown, method: string) =>
@@ -426,7 +426,7 @@ export function installCookieShims(bridge: CookieShimBridge | WorkerStoreBridge)
   if (windowBridge) {
     registerReceiver(store, { ...operations, listen });
     const onchange = getOwnPropertyDescriptor(prototype, "onchange")!;
-    const ownerKey = Symbol.for("@repo/electron-cookies/window-change-listener");
+    const ownerKey = Symbol.for("@electron-webhost/cookies/window-change-listener");
     const addListener = new NativeProxy(add, {
       apply(original, receiver, args) {
         if (args.length < 2 || args[1] == null || (typeof args[0] === "string" && args[0] !== "change")) {

@@ -233,7 +233,7 @@ describe("serialized main-world cookie installer", () => {
   it("keeps native bindings for unshimmed receivers and rejects lookalikes", () => {
     const caller = install();
     const native = install({ cookieApi: false, fetch: false, creationUrl: null });
-    const key = Symbol.for("@repo/electron-cookies/receiver-methods");
+    const key = Symbol.for("@electron-webhost/cookies/receiver-methods");
     // Even a genuine lookup copied onto a branded native receiver cannot grant it jar access.
     Object.defineProperty(native.page.document, key, Object.getOwnPropertyDescriptor(caller.page.document, key)!);
     Object.defineProperty(native.accessor(), key, Object.getOwnPropertyDescriptor(caller.store, key)!);

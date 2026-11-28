@@ -6,8 +6,12 @@
     "cookie-store",
     "cookies",
     "custom-protocol",
+    "document-cookie",
     "electron",
-    "service-worker"
+    "electron-session",
+    "protocol-handler",
+    "service-worker",
+    "set-cookie"
   ],
   "homepage": "https://github.com/electron-webhost/cookies#readme",
   "bugs": {

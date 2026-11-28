@@ -188,7 +188,7 @@ self.addEventListener("fetch", (event) => {
       const response = await fetch(event.request, { credentials: "include" });
       const headers = new Headers(response.headers);
       headers.set("x-fixture-original-credentials", event.request.credentials);
-      headers.set("x-fixture-original-marker", event.request.headers.get("x-desktop-omit-cookies") ?? "absent");
+      headers.set("x-fixture-original-marker", event.request.headers.get("x-electron-cookies-omit") ?? "absent");
       return new Response(response.body, { status: response.status, headers });
     })(),
   );

@@ -5,7 +5,7 @@ import type { ExecutionScript } from "electron";
 import { describe, expect, it, vi } from "vitest";
 
 import { deferred } from "../main/sw/deferred.ts";
-import { cookieIpcChannels, type Subscription, type WorkerCookieEvent } from "../shared.ts";
+import { cookieIpcChannels, OMIT_COOKIES_HEADER, type Subscription, type WorkerCookieEvent } from "../shared.ts";
 import { installServiceWorkerCookiePreload, type ServiceWorkerCookiePreloadOptions } from "./install-worker.ts";
 
 const origin = "https://app.example";
@@ -161,9 +161,9 @@ describe("serialized service-worker preload", () => {
     const fetch: typeof globalThis.fetch = h.realm.fetch;
     await fetch(origin + "/data", { credentials: "omit" });
     const omit = h.fetch.mock.calls[0][0];
-    expect(omit.headers.get("x-desktop-omit-cookies")).toBe("1");
+    expect(omit.headers.get(OMIT_COOKIES_HEADER)).toBe("1");
     await fetch(omit, { credentials: "include" });
-    expect(h.fetch.mock.calls[1][0].headers.has("x-desktop-omit-cookies")).toBe(false);
+    expect(h.fetch.mock.calls[1][0].headers.has(OMIT_COOKIES_HEADER)).toBe(false);
   });
 
   it("wraps subscribe/unsubscribe/unregister around main grants and waits for completion", async () => {

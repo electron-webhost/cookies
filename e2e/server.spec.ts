@@ -89,7 +89,7 @@ test("SRV-04 | a real store reader observes no missing or intermediate HttpOnly 
   }
 });
 
-for (const upstream of ["127.0.0.1", "app.desktop"]) {
+for (const upstream of ["127.0.0.1", "upstream.test"]) {
   test.describe("upstream " + upstream, () => {
     test.use({ upstreamHost: upstream });
     test("SRV-05 | Domain and host-only identities match the ordinary HTTPS site", async ({ fixture }) => {

@@ -7,7 +7,7 @@ import { installCookieShims } from "./install-cookie-shims.ts";
 import type { CookieInstallation, CookieShimBridge, WindowCookie } from "./types.ts";
 
 const creationUrl = location.origin + "/catalog/page?q=1#initial";
-const markerHeader = "x-desktop-cookie-omit";
+const markerHeader = "x-test-cookie-omit";
 const documentId = "first-document";
 const sample: WindowCookie = {
   name: "a",

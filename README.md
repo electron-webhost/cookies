@@ -11,7 +11,7 @@ npm install @electron-webhost/cookies
 npm install --save-dev electron@45
 ```
 
-Bundle the preload entry into a single CommonJS file for Electron's sandbox, keeping `electron` external.
+Bundle the preload entry into a single CommonJS file for Electron's sandbox, keeping `electron` external. Turn off function-name preservation (`keepNames` in esbuild) and any transform that adds helpers to functions. Electron serializes the shims into the page, where such helpers are undefined: the preload then fails, script APIs see no jar cookies, and `credentials: "omit"` requests still send them.
 
 ## Wiring one origin
 
@@ -32,7 +32,7 @@ import {
   installCookieWorkerIpc,
   stripCookieMarkers,
 } from "@electron-webhost/cookies/main";
-import { app, BrowserWindow, ipcMain, protocol, session, type WebContents } from "electron";
+import { app, BrowserWindow, ipcMain, protocol, session, type Session, type WebContents } from "electron";
 
 import { handleRequest, installPermissionPolicy, log, wakeStorage } from "./host.js";
 
@@ -61,32 +61,34 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
-await app.whenReady();
-const site = session.fromPartition("persist:desk");
-installPermissionPolicy(site);
-const jar = createCookieJar({
-  host,
-  origin,
-  secureScheme: true,
-  storageOrigin: "https://desk.invalid",
-  upstreamHost: new URL(internalOrigin).hostname,
-  store: site.cookies,
-  fromPartition: (partition) => session.fromPartition(partition),
-  installPermissionPolicy,
-  log,
-});
-const ipc = {
-  jar,
-  prefix: "desk",
-  ipcMain,
-  changes: site.cookies,
-  isAppUrl,
-  log,
-  ownsSender: (sender: WebContents) => owned.has(sender) && sender.session === site,
-};
-installCookieIpc(ipc);
-const workers = installCookieWorkerIpc({ ...ipc, serviceWorkers: site.serviceWorkers, storage: wakeStorage });
-site.registerPreloadScript({ type: "service-worker", filePath: preload });
+
+function installCookies(site: Session) {
+  installPermissionPolicy(site);
+  const jar = createCookieJar({
+    host,
+    origin,
+    secureScheme: true,
+    storageOrigin: "https://desk.invalid",
+    upstreamHost: new URL(internalOrigin).hostname,
+    store: site.cookies,
+    fromPartition: (partition) => session.fromPartition(partition),
+    installPermissionPolicy,
+    log,
+  });
+  const ipc = {
+    jar,
+    prefix: "desk",
+    ipcMain,
+    changes: site.cookies,
+    isAppUrl,
+    log,
+    ownsSender: (sender: WebContents) => owned.has(sender) && sender.session === site,
+  };
+  installCookieIpc(ipc);
+  const workers = installCookieWorkerIpc({ ...ipc, serviceWorkers: site.serviceWorkers, storage: wakeStorage });
+  site.registerPreloadScript({ type: "service-worker", filePath: preload });
+  return { jar, workers };
+}
 ```
 
 ### Protocol handler, window, and shutdown
@@ -94,65 +96,74 @@ site.registerPreloadScript({ type: "service-worker", filePath: preload });
 Continue in the main process. Pass the original request headers and Electron's `initiatorOrigin` to both jar methods, and set the jar's `Cookie` header only on the outgoing header copy. Apply any host-specific request or response header policy at this boundary.
 
 ```ts
-site.protocol.handle(scheme, async (request: Request & { initiatorOrigin?: string }) => {
-  if (!isAppUrl(request.url)) return Response.error();
-  const { pathname, search } = new URL(request.url);
-  const lookup = { path: pathname, initiatorOrigin: request.initiatorOrigin, headers: request.headers };
-  const headers = new Headers(request.headers);
-  headers.delete("cookie");
-  headers.delete("host");
-  stripCookieMarkers(headers);
+async function start() {
+  const site = session.fromPartition("persist:desk");
+  const { jar, workers } = installCookies(site);
 
-  const { signal, method } = request;
-  try {
-    const cookie = await jar.cookieHeader(lookup, signal);
-    signal.throwIfAborted();
-    if (cookie !== undefined) headers.set("cookie", cookie);
-  } catch (error) {
-    if (error instanceof CookieStoreLookupError) {
-      return new Response(null, { status: 503, headers: { "retry-after": "1" } });
+  site.protocol.handle(scheme, async (request: Request & { initiatorOrigin?: string }) => {
+    if (!isAppUrl(request.url)) return Response.error();
+    const { pathname, search } = new URL(request.url);
+    const lookup = { path: pathname, initiatorOrigin: request.initiatorOrigin, headers: request.headers };
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    headers.delete("host");
+    stripCookieMarkers(headers);
+
+    const { signal, method } = request;
+    try {
+      const cookie = await jar.cookieHeader(lookup, signal);
+      signal.throwIfAborted();
+      if (cookie !== undefined) headers.set("cookie", cookie);
+    } catch (error) {
+      if (error instanceof CookieStoreLookupError) {
+        return new Response(null, { status: 503, headers: { "retry-after": "1" } });
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  const target = new URL(internalOrigin);
-  target.pathname = pathname;
-  target.search = search;
-  const hasBody = method !== "GET" && method !== "HEAD" && request.body !== null;
-  const response = await handleRequest(
-    new Request(target, {
-      method,
-      signal,
-      headers,
-      redirect: "manual",
-      ...(hasBody ? { body: request.body, duplex: "half" } : {}),
-    }),
-  );
-  await jar.storeResponseCookies(response.headers, lookup);
-  const outgoing = new Headers(response.headers);
-  outgoing.delete("set-cookie");
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outgoing });
-});
+    const target = new URL(internalOrigin);
+    target.pathname = pathname;
+    target.search = search;
+    const hasBody = method !== "GET" && method !== "HEAD" && request.body !== null;
+    const response = await handleRequest(
+      new Request(target, {
+        method,
+        signal,
+        headers,
+        redirect: "manual",
+        ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+      }),
+    );
+    await jar.storeResponseCookies(response.headers, lookup);
+    const outgoing = new Headers(response.headers);
+    outgoing.delete("set-cookie");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outgoing });
+  });
 
-const win = new BrowserWindow({
-  webPreferences: {
-    session: site,
-    preload,
-    sandbox: true,
-    contextIsolation: true,
-    nodeIntegration: false,
-    nodeIntegrationInSubFrames: true,
-  },
-});
-const contents = win.webContents;
-owned.add(contents);
-win.once("closed", () => owned.delete(contents));
-await win.loadURL(origin + "/");
+  const win = new BrowserWindow({
+    webPreferences: {
+      session: site,
+      preload,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: true,
+    },
+  });
+  const contents = win.webContents;
+  owned.add(contents);
+  win.once("closed", () => owned.delete(contents));
+  // Runs after all windows accept quit.
+  app.once("will-quit", (event) => {
+    event.preventDefault();
+    void Promise.all([workers.quitAll(), flushForQuit(site.cookies, log)]).finally(() => app.quit());
+  });
 
-// Await this in the host's shutdown path after all windows accept quit.
-async function finishCookies() {
-  await Promise.all([workers.quitAll(), flushForQuit(site.cookies, log)]);
+  await win.loadURL(origin + "/");
 }
+
+// A top-level `await app.whenReady()` never resolves: Electron waits for this module to finish loading first.
+void app.whenReady().then(start);
 ```
 
 ### Preload
@@ -180,6 +191,7 @@ For example, when a handler returns `Set-Cookie: theme=dark; Path=/; Secure`, th
 - `createCookieJar(options)` — returns `cookieHeader(request, signal?)`, `storeResponseCookies(headers, request)`, and the script adapter used by IPC.
 - `installCookieIpc(options)` — serves windows.
 - `installCookieWorkerIpc(options)` — serves service workers and returns a handle with `quitAll()`.
+- `stripCookieMarkers(headers)` — removes the omit marker from the outgoing header copy.
 - `flushForQuit(store, log)` — bounds the final store flush on shutdown.
 - `CookieStoreLookupError` — identifies a failed request lookup, including its timeout subclass `CookieStoreTimeoutError`.
 
@@ -199,7 +211,7 @@ For example, when a handler returns `Set-Cookie: theme=dark; Path=/; Secure`, th
 
 - **Application origin**: supply the public host and either its origin or its registered custom scheme (which derives `scheme://host`; an explicit origin wins).
 - **Storage origin**: provide a private HTTPS origin such as `https://desk.invalid`. Keep this storage origin fixed across environments and never request it in this session.
-- **Upstream and store**: pass the upstream hostname and the application session's cookies.
+- **Upstream and store**: pass the upstream hostname and the application session's cookies. A server `Domain` must equal the upstream hostname; [parent domains are rejected](docs/spec.md#known-differences).
 - **`secureScheme`**: match the custom scheme's `secure` privilege so trustworthy responses can clear jar cookies (defaults to `false`).
 - **`HttpOnly` replacement probe**: supply a session factory and permission-policy callback for the lazy in-memory `HttpOnly` replacement probe.
 - **Logger**: implement `debug(fields, message)` and `warn(fields, message)`.

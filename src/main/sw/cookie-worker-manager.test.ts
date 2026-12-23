@@ -1029,6 +1029,24 @@ describe("wake index limits and stale scopes", () => {
     }
   });
 
+  it("discards malformed restored hints and keeps delivering for the valid ones", async () => {
+    const malformed: WakeRecord[] = JSON.parse(
+      `[null, "text", {}, {"scope":"nope","since":0,"eligible":true},
+        {"scope":"${otherScope}","url":"nope","since":0,"eligible":true},
+        {"scope":"${otherScope}","name":5,"since":0,"eligible":true}]`,
+    );
+    const h = setup([...malformed, seed()]);
+    try {
+      expect(h.logger.warn).toHaveBeenCalledExactlyOnceWith({ discarded: 6 }, expect.any(String));
+      h.change();
+      await tick();
+      expect(h.startWorkerForScope).toHaveBeenCalledExactlyOnceWith(scope);
+      expect(h.worker.send).toHaveBeenCalledOnce();
+    } finally {
+      await h.manager.quitAll();
+    }
+  });
+
   it("persists dormancy after three consecutive exhausted wakes until a confirmed subscribe", async () => {
     const h = setup([seed(), seed("y")]);
     const exhaust = async () => {

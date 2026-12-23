@@ -26,6 +26,18 @@ function oversizedName(name: string | undefined): boolean {
   return name !== undefined && Buffer.byteLength(name) > MAX_NAME_BYTES;
 }
 
+/** Records come back from the host's disk, so their types are not guaranteed at runtime. */
+function isWakeRecord(input: unknown): input is WakeRecord {
+  if (!input || typeof input !== "object") return false;
+  const { scope, url, name } = input as Partial<Record<keyof WakeRecord, unknown>>;
+  return (
+    typeof scope === "string" &&
+    URL.canParse(scope) &&
+    (url === undefined || (typeof url === "string" && URL.canParse(url))) &&
+    (name === undefined || typeof name === "string")
+  );
+}
+
 function matches(record: WakeRecord, item: CookieItem): boolean {
   if (record.name !== undefined && item.name !== record.name) return false;
   const path = new URL(record.url ?? record.scope).pathname;
@@ -59,7 +71,12 @@ export class WakeIndex {
     this.#logger = logger;
     let discarded = 0;
     // A holder from a previous process cannot resume. Its native subscription may still exist.
-    for (const { pinned: _pinned, ...stored } of storage.read()) {
+    for (const restored of storage.read()) {
+      if (!isWakeRecord(restored)) {
+        discarded++;
+        continue;
+      }
+      const { pinned: _pinned, ...stored } = restored;
       // A restored subscription predates every notification in this launch, even after a clock rollback.
       const record = { ...stored, since: 0 };
       const records = this.#records.get(record.scope);
@@ -73,7 +90,7 @@ export class WakeIndex {
       if (records) records.push(record);
       else this.#records.set(record.scope, [record]);
     }
-    if (discarded) logger.warn({ discarded }, "Discarding restored wake hints over the cookie subscription limits");
+    if (discarded) logger.warn({ discarded }, "Discarding restored wake hints that are malformed or over the limits");
   }
 
   checkSubscribe(

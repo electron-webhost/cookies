@@ -200,7 +200,7 @@ export function createCookieJar<S extends { cookies: CookieStore }>(options: Coo
           }
           if (outcome.status === "rejected") {
             log.debug(
-              { name: details.name },
+              { name: details.name, domain: details.domain },
               superseded ? "superseded cookie rejected by the store" : "cookie rejected by the store",
             );
           } else {

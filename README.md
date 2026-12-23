@@ -266,4 +266,4 @@ pnpm test:e2e
 
 Releases are published from GitHub Actions with npm trusted publishing (OIDC) and provenance; no npm token is stored in the repository. The trusted publisher on `npmjs.com` is owner `electron-webhost`, repository `cookies`, workflow `release.yml`, with no environment.
 
-To release, update the version and changelog on `main`, then push a matching `v<version>` tag. The release workflow checks that the tag matches `package.json`, skips publishing when that version is already on npm, runs the package checks, and publishes the tarball. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+To release, update the version and changelog on `main`, then push a matching `v<version>` tag. The release workflow runs the full CI matrix, checks that the tag matches `package.json`, skips publishing when that version is already on npm, runs the package checks, and publishes the tarball. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).

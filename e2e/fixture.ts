@@ -82,6 +82,8 @@ async function launch(profile: string, upstreamHost: string, taskTimeoutMs: numb
       userData: main.getPath("userData"),
     }));
     expect(realpathSync(userData)).toBe(realpathSync(profile));
+    // Playwright can see the load event before the main process does.
+    await app.evaluate(() => globalThis.cookieFixture.opened);
     await page.waitForURL(origins.jar + "/");
     const label = "Electron " + versions.electron + " / Chromium " + versions.chrome;
     if (!reported.has(label)) {

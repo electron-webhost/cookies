@@ -446,7 +446,9 @@ async function start() {
     event.preventDefault();
     void Promise.all([manager.quitAll(), flushForQuit(ses.cookies, log)]).finally(() => app.quit());
   });
-  await openWindow(origin + "/");
+  const opened = openWindow(origin + "/");
+  globalThis.cookieFixture.opened = opened;
+  await opened;
 }
 
 declare global {
@@ -455,6 +457,8 @@ declare global {
     clearObservations(): void;
     workers: ReturnType<typeof workerControls>["controls"];
     openWindow(url: string): Promise<void>;
+    /** Settles when the first window has loaded. Leaving its page earlier rejects loadURL(), which exits the app. */
+    opened?: Promise<void>;
     openHttp2Origin(): Promise<string>;
     opaqueSteps: unknown[];
     preloadErrors: string[];

@@ -76,8 +76,11 @@ const stepArbitrary = fc.oneof(
 );
 type Step = typeof stepArbitrary extends fc.Arbitrary<infer T> ? T : never;
 
-/** Node runs every queued microtask before the next immediate, as it does between two native events. */
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+/**
+ * Called from a microtask, so Node drains every queued microtask before this tick, as it does between two native
+ * events. An event loop turn would do the same, but is slow enough on some CI runners to take most of the test's time.
+ */
+const settle = () => new Promise<void>((resolve) => process.nextTick(resolve));
 
 function at<T>(items: readonly T[], index: number): T | undefined {
   return items.length ? items[index % items.length] : undefined;
